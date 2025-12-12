@@ -238,11 +238,15 @@ To build Zola from source, you will need:
 
 - [Rust and Cargo](https://www.rust-lang.org/)
 - Any C compiler
+- libdav1d, either from the system package manager, or by allowing a source build. [See libdav1d documentation](https://github.com/rust-av/dav1d-rs#building).
 
 From a terminal, you can now run the following commands:
 
 ```sh
+# libdav1d already installed
 $ cargo install --locked --git https://github.com/getzola/zola
+# from-source libadv1d if your system has pkg-config (Unix only)
+$ SYSTEM_DEPS_DAV1D_BUILD_INTERNAL=always SYSTEM_DEPS_DAV1D_LINK=static cargo install --locked --git https://github.com/getzola/zola
 $ zola --version
 ```
 
