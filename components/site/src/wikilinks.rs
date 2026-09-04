@@ -1,11 +1,19 @@
+use ahash::AHashSet;
 use content::Library;
 use markdown::WikilinkResolver;
 
 /// We take all pages/sections that will be rendered and build a resolver from those
 pub fn build_wikilinks(library: &Library) -> WikilinkResolver {
     let mut resolver = WikilinkResolver::default();
+    let mut asset_owners = AHashSet::new();
     for p in library.pages.values().filter(|x| x.meta.render) {
         resolver.add(&p.file.relative, &p.meta.aliases);
+        asset_owners.insert(p.file.relative.as_str());
+    }
+    for (path, (owner, _)) in &library.colocated_assets {
+        if asset_owners.contains(owner.as_str()) {
+            resolver.add_asset(path);
+        }
     }
     resolver
 }
@@ -17,7 +25,7 @@ mod tests {
     use super::*;
     use config::Config;
     use content::{FrontMatter, Library, Page};
-    use markdown::WikilinkError;
+    use markdown::{WikilinkError, WikilinkTarget};
 
     fn page(path: &str, aliases: &[&str], render: bool) -> Page {
         let mut page =
@@ -37,12 +45,34 @@ mod tests {
         let section = page("docs/_index.md", &["/documentation/"], true);
         assert!(section.is_section());
         library.insert(section);
+        library.colocated_assets.insert(
+            "docs/source.pdf".to_string(),
+            ("docs/_index.md".to_string(), "source.pdf".to_string()),
+        );
+        library.colocated_assets.insert(
+            "notes/private.pdf".to_string(),
+            ("notes/private.md".to_string(), "private.pdf".to_string()),
+        );
 
         let resolver = build_wikilinks(&library);
-        assert_eq!(resolver.resolve("start"), Ok("guides/quickstart.md"));
+        assert_eq!(
+            resolver.resolve("start"),
+            Ok(&WikilinkTarget::Content("guides/quickstart.md".to_string()))
+        );
         assert_eq!(resolver.resolve("notes/private"), Err(WikilinkError::Missing));
         assert_eq!(resolver.resolve("private-note"), Err(WikilinkError::Missing));
-        assert_eq!(resolver.resolve("docs/_index"), Ok("docs/_index.md"));
-        assert_eq!(resolver.resolve("documentation"), Ok("docs/_index.md"));
+        assert_eq!(
+            resolver.resolve("docs/_index"),
+            Ok(&WikilinkTarget::Content("docs/_index.md".to_string()))
+        );
+        assert_eq!(
+            resolver.resolve("documentation"),
+            Ok(&WikilinkTarget::Content("docs/_index.md".to_string()))
+        );
+        assert_eq!(
+            resolver.resolve("source.pdf"),
+            Ok(&WikilinkTarget::Asset("docs/source.pdf".to_string()))
+        );
+        assert_eq!(resolver.resolve("private.pdf"), Err(WikilinkError::Missing));
     }
 }
