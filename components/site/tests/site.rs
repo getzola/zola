@@ -774,6 +774,11 @@ fn can_build_search_index() {
     assert!(Path::new(&public).exists());
     assert!(file_exists!(public, "elasticlunr.min.js"));
     assert!(file_exists!(public, "search_index.en.js"));
+
+    assert!(!file_contains!(public, "search_index.en.js", "posts/tutorials/programming/rust/"));
+    assert!(!file_contains!(public, "search_index.en.js", "posts/tutorials/devops/docker/"));
+    assert!(file_contains!(public, "search_index.en.js", "posts/tutorials/devops/nix/"));
+    assert!(file_contains!(public, "search_index.en.js", "posts/python/"));
 }
 
 #[test]

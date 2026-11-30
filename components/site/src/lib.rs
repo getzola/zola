@@ -407,11 +407,11 @@ impl Site {
         for (index_path, lang) in self.index_section_paths() {
             if let Some(index_section) = self.library.pages.get(&index_path)
                 && self.config.build_search_index
-                && !index_section.meta.in_search_index
+                && index_section.meta.in_search_index == Some(false)
             {
                 bail!(
                     "You have enabled search in the config but disabled it in the index section: \
-                    either turn off the search in the config or remove `in_search_index = true` from the \
+                    either turn off the search in the config or remove `in_search_index = false` from the \
                     section front-matter."
                 )
             }

@@ -75,6 +75,8 @@ pub struct Page {
     pub colocated_assets: AHashMap<String, (String, String)>,
     /// Computed visibility
     pub hidden: bool,
+    /// Computed in_search_index
+    pub in_search_index: bool,
 
     // Those below only apply to sections and will be empty on pages
     /// All direct pages of that section

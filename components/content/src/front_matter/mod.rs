@@ -87,7 +87,7 @@ pub struct FrontMatter {
     pub template: Option<String>,
     /// Whether the page is included in the search index
     /// Defaults to `true` but is only used if search if explicitly enabled in the config.
-    pub in_search_index: bool,
+    pub in_search_index: Option<bool>,
     /// Whether the page is included in feeds (RSS/Atom)
     /// Defaults to `true`
     pub include_in_feeds: bool,
@@ -143,7 +143,7 @@ impl Default for FrontMatter {
             authors: Vec::new(),
             aliases: Vec::new(),
             template: None,
-            in_search_index: true,
+            in_search_index: None,
             include_in_feeds: true,
             hidden: None,
             extra: Value::from(Map::new()),

@@ -299,7 +299,7 @@ impl<'a> SerializingCurrent<'a> {
             paginate_reversed: page.meta.paginate_reversed,
             hidden: page.hidden,
             render: page.meta.render,
-            in_search_index: page.meta.in_search_index,
+            in_search_index: page.in_search_index,
             weight: page.meta.weight,
             pages,
             subsections,

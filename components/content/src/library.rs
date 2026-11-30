@@ -329,11 +329,14 @@ impl Library {
         let mut ancestors = AHashMap::new();
         let mut subsections = AHashMap::new();
         let mut hidden_by_relative = AHashMap::new();
+        let mut in_search_index_by_relative = AHashMap::new();
 
         // We iterate over the sections twice
         // The first time to build up the list of ancestors for each section
         for (path, section) in self.pages.iter().filter(|(_, x)| x.is_section()) {
             hidden_by_relative.insert(section.file.relative.clone(), section.meta.hidden);
+            in_search_index_by_relative
+                .insert(section.file.relative.clone(), section.meta.in_search_index);
             if let Some(ref grand_parent) = section.file.grand_parent {
                 subsections
                     // Using the original filename to work for multi-lingual sections
@@ -394,6 +397,18 @@ impl Library {
                 }
             }
             section.hidden = hidden.unwrap_or(false);
+
+            // Same thing
+            let mut in_search_index = section.meta.in_search_index;
+            if in_search_index.is_none() {
+                for ancestor in section.ancestors.iter().rev() {
+                    if let Some(val) = in_search_index_by_relative[ancestor] {
+                        in_search_index = Some(val);
+                        break;
+                    }
+                }
+            }
+            section.in_search_index = in_search_index.unwrap_or(true);
         }
 
         // We pre-build the index filename for each language
@@ -406,8 +421,8 @@ impl Library {
             }
         }
 
-        // (path, hidden, ancestors, template)
-        let mut page_updates: Vec<(PathBuf, bool, Vec<String>, Option<String>)> = Vec::new();
+        // (path, hidden, in_search_index, ancestors, template)
+        let mut page_updates: Vec<(PathBuf, bool, bool, Vec<String>, Option<String>)> = Vec::new();
         // path -> (visible, hidden)
         let mut section_pages: AHashMap<PathBuf, (Vec<PathBuf>, Vec<PathBuf>)> = AHashMap::new();
 
@@ -421,6 +436,9 @@ impl Library {
             // if hidden is not explicitely set
             let hidden = page.meta.hidden.unwrap_or_else(|| {
                 self.pages.get(&parent_section_path).map(|s| s.hidden).unwrap_or(false)
+            });
+            let in_search_index = page.meta.in_search_index.unwrap_or_else(|| {
+                self.pages.get(&parent_section_path).map(|s| s.in_search_index).unwrap_or(true)
             });
             let mut page_ancestors = Vec::new();
             let mut template = page.meta.template.clone();
@@ -462,12 +480,13 @@ impl Library {
                     None => break,
                 }
             }
-            page_updates.push((path.clone(), hidden, page_ancestors, template));
+            page_updates.push((path.clone(), hidden, in_search_index, page_ancestors, template));
         }
 
-        for (path, hidden, ancestors, template) in page_updates {
+        for (path, hidden, in_search_index, ancestors, template) in page_updates {
             let page = self.pages.get_mut(&path).unwrap();
             page.hidden = hidden;
+            page.in_search_index = in_search_index;
             page.ancestors = ancestors;
             page.meta.template = template;
         }

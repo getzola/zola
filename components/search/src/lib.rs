@@ -61,7 +61,7 @@ fn collect_index_items<'a>(lang: &str, library: &'a Library) -> Vec<IndexItem<'a
         .values()
         .filter(|p| {
             p.lang == lang
-                && p.meta.in_search_index
+                && p.in_search_index
                 && p.meta.render
                 && !p.hidden
                 && p.meta.redirect_to.is_none()
