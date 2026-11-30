@@ -433,9 +433,10 @@ impl Library {
             let mut parent_section_path = page.file.parent.join(parent_filename);
 
             // We've resolved the sections visibility before so we will just take the parent one
-            // if hidden is not explicitely set
+            // if hidden is not explicitly set
             let hidden = page.meta.hidden.unwrap_or_else(|| {
-                self.pages.get(&parent_section_path).map(|s| s.hidden).unwrap_or(false)
+                page.meta.redirect_to.is_some()
+                    || self.pages.get(&parent_section_path).map(|s| s.hidden).unwrap_or(false)
             });
             let in_search_index = page.meta.in_search_index.unwrap_or_else(|| {
                 self.pages.get(&parent_section_path).map(|s| s.in_search_index).unwrap_or(true)

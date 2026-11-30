@@ -42,7 +42,9 @@ impl Function<TeraResult<Value>> for GetContent {
         // if we get a map on the common
         // {% for s in section.subsections %}{% set s2 = get_section(path=s) %} {% endfor %}
         let Some(path) = path_val.as_str() else {
-          return Err(Error::message("`path` must be a string. `subsections` now directly hold the values."));
+            return Err(Error::message(
+                "`path` must be a string. `subsections` now directly hold the values.",
+            ));
         };
 
         let lang: String = kwargs

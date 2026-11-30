@@ -22,7 +22,7 @@ fn can_parse_site() {
     site.load().unwrap();
 
     // Correct number of pages (sections do not count as pages, draft are ignored)
-    assert_eq!(site.library.pages.values().filter(|p| p.is_page()).count(), 41);
+    assert_eq!(site.library.pages.values().filter(|p| p.is_page()).count(), 42);
     let posts_path = path.join("content").join("posts");
 
     // Make sure the page with a url doesn't have any sections
@@ -197,6 +197,11 @@ fn can_build_site_without_live_reload() {
     // redirect_to works
     assert!(file_exists!(public, "posts/tutorials/devops/index.html"));
     assert!(file_contains!(public, "posts/tutorials/devops/index.html", "docker"));
+    // on pages as well
+    assert!(file_contains!(public, "posts/redirect/index.html", "posts/python"));
+    assert!(!file_contains!(public, "posts/redirect/index.html", "Body should not be rendered"));
+    assert!(!file_contains!(public, "atom.xml", "posts/redirect/"));
+    assert!(!file_contains!(public, "sitemap.xml", "posts/redirect/"));
 
     // We do have categories
     assert!(file_exists!(public, "categories/index.html"));

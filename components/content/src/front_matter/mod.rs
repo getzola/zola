@@ -190,9 +190,6 @@ impl FrontMatter {
             if f.paginate_path != DEFAULT_PAGINATE_PATH {
                 bail!("`paginate_path` can only be set on sections");
             }
-            if f.redirect_to.is_some() {
-                bail!("`redirect_to` can only be set on sections");
-            }
             if f.transparent {
                 bail!("`transparent` can only be set on sections");
             }
@@ -706,7 +703,6 @@ authors:
     #[test_case(r#"paginate_by = 5"#, "paginate_by"; "paginate_by")]
     #[test_case(r#"paginate_reversed = true"#, "paginate_reversed"; "paginate_reversed")]
     #[test_case(r#"paginate_path = "p""#, "paginate_path"; "paginate_path")]
-    #[test_case(r#"redirect_to = "/hey""#, "redirect_to"; "redirect_to")]
     #[test_case(r#"transparent = true"#, "transparent"; "transparent")]
     #[test_case(r#"generate_feeds = true"#, "generate_feeds"; "generate_feeds")]
     #[test_case(r#"page_template = "a.html""#, "page_template"; "page_template")]
