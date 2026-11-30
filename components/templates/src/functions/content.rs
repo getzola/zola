@@ -37,7 +37,14 @@ impl GetContent {
 
 impl Function<TeraResult<Value>> for GetContent {
     fn call(&self, kwargs: Kwargs, state: &State) -> TeraResult<Value> {
-        let path: String = kwargs.must_get("path")?;
+        let path_val: &Value = kwargs.must_get("path")?;
+        // With the new setup, we would dump the whole section as an error message
+        // if we get a map on the common
+        // {% for s in section.subsections %}{% set s2 = get_section(path=s) %} {% endfor %}
+        let Some(path) = path_val.as_str() else {
+          return Err(Error::message("`path` must be a string. `subsections` now directly hold the values."));
+        };
+
         let lang: String = kwargs
             .get::<String>("lang")?
             .or_else(|| state.get::<String>("lang").ok().flatten())
