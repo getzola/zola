@@ -202,9 +202,6 @@ impl FrontMatter {
             if f.page_template.is_some() {
                 bail!("`page_template` can only be set on sections");
             }
-            if f.insert_anchor_links.is_some() {
-                bail!("`insert_anchor_links` can only be set on sections");
-            }
         } else {
             if f.slug.is_some() {
                 bail!("`slug` can only be set on pages");
@@ -713,7 +710,6 @@ authors:
     #[test_case(r#"transparent = true"#, "transparent"; "transparent")]
     #[test_case(r#"generate_feeds = true"#, "generate_feeds"; "generate_feeds")]
     #[test_case(r#"page_template = "a.html""#, "page_template"; "page_template")]
-    #[test_case(r#"insert_anchor_links = "left""#, "insert_anchor_links"; "insert_anchor_links")]
     fn errors_on_section_field_on_page(content: &str, field: &str) {
         let res = FrontMatter::parse(&RawFrontMatter::Toml(content), Kind::Page);
         let err = res.unwrap_err().to_string();

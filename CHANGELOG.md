@@ -6,6 +6,8 @@
 
 - Fix `section.assets` not having paths of the same shape as `page.assets`. Also remove the language prefix for translated sections
 - `subsections` does not contain sections with `render = false` anymore
+- Error on unknown fields in pages front-matter
+- `insert_anchor_links` now apply to all nested subsections, not only the direct parent one
 
 ### Other
 

@@ -473,10 +473,7 @@ impl Site {
         // This is needed in the first place because of silly borrow checker
         let mut pages_insert_anchors = HashMap::new();
         for (_, p) in &self.library.pages {
-            pages_insert_anchors.insert(
-                p.file.path.clone(),
-                self.find_parent_section_insert_anchor(&p.file.parent.clone(), &p.lang),
-            );
+            pages_insert_anchors.insert(p.file.path.clone(), self.resolve_insert_anchor(p));
         }
 
         // For rendering content, we do not need the real library since it's not going to be filled
@@ -524,11 +521,8 @@ impl Site {
         }
 
         if render_md {
-            let insert_anchor = if page.is_section() {
-                page.meta.insert_anchor_links.unwrap_or(self.config.markdown.insert_anchor_links)
-            } else {
-                self.find_parent_section_insert_anchor(&page.file.parent, &page.lang)
-            };
+            let insert_anchor = self.resolve_insert_anchor(&page);
+
             md_render::render_page(
                 &mut page,
                 self.renderer(),
@@ -566,23 +560,36 @@ impl Site {
         Queue::single_page(self, page, render_pages).process()
     }
 
-    /// Finds the insert_anchor for the parent section of the directory at `path`.
-    /// Defaults to the global setting if no parent section found
-    pub fn find_parent_section_insert_anchor(
-        &self,
-        parent_path: &Path,
-        lang: &str,
-    ) -> InsertAnchor {
-        let parent = if lang != self.config.default_language {
-            parent_path.join(format!("_index.{}.md", lang))
+    /// Finds the insert_anchor for the given page
+    /// Defaults to the global setting if not set anywhere in the tree
+    pub fn resolve_insert_anchor(&self, page: &Page) -> InsertAnchor {
+        if let Some(x) = page.meta.insert_anchor_links {
+            return x;
+        }
+        let start = if page.is_section() {
+            page.file.parent.parent()
         } else {
-            parent_path.join("_index.md")
+            Some(page.file.parent.as_path())
         };
-        self.library
-            .pages
-            .get(&parent)
-            .and_then(|s| s.meta.insert_anchor_links)
-            .unwrap_or(self.config.markdown.insert_anchor_links)
+        let filename = if page.lang != self.config.default_language {
+            format!("_index.{}.md", page.lang)
+        } else {
+            "_index.md".to_owned()
+        };
+
+        let mut dir = start;
+        while let Some(d) = dir {
+            if !d.starts_with(&self.content_path) {
+                break;
+            }
+            if let Some(x) =
+                self.library.pages.get(&d.join(&filename)).and_then(|s| s.meta.insert_anchor_links)
+            {
+                return x;
+            }
+            dir = d.parent();
+        }
+        self.config.markdown.insert_anchor_links
     }
 
     /// Find out the direct subsections of each subsection if there are some
