@@ -90,7 +90,7 @@ pub struct FrontMatter {
     pub in_search_index: Option<bool>,
     /// Whether the page is included in feeds (RSS/Atom)
     /// Defaults to `true`
-    pub include_in_feeds: bool,
+    pub include_in_feeds: Option<bool>,
     /// Whether to hide this page everywhere but still render it
     pub hidden: Option<bool>,
     /// Any extra parameter present in the front matter
@@ -144,7 +144,7 @@ impl Default for FrontMatter {
             aliases: Vec::new(),
             template: None,
             in_search_index: None,
-            include_in_feeds: true,
+            include_in_feeds: None,
             hidden: None,
             extra: Value::from(Map::new()),
             sort_by: SortBy::None,
@@ -270,13 +270,6 @@ mod tests {
         assert!(res.is_ok());
     }
 
-    #[test]
-    fn include_in_feeds_defaults_to_true() {
-        let content = &RawFrontMatter::Toml(r#"title = "Hello""#);
-        let res = FrontMatter::parse(content, Kind::Page).unwrap();
-        assert!(res.include_in_feeds);
-    }
-
     #[test_case(&RawFrontMatter::Toml(r#"
 title = "Hello"
 include_in_feeds = false
@@ -287,7 +280,7 @@ include_in_feeds: false
 "#); "yaml")]
     fn can_disable_include_in_feeds(content: &RawFrontMatter) {
         let res = FrontMatter::parse(content, Kind::Page).unwrap();
-        assert!(!res.include_in_feeds);
+        assert_eq!(res.include_in_feeds, Some(false));
     }
 
     #[test_case(&RawFrontMatter::Toml(r#"

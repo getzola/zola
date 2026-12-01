@@ -754,6 +754,8 @@ fn can_build_feeds() {
     // latest article is posts/extra-syntax.md
     assert!(file_contains!(public, "atom.xml", "Extra Syntax"));
     assert!(file_contains!(public, "atom.xml", "Simple article with shortcodes"));
+    assert!(!file_contains!(public, "atom.xml", "posts/tutorials/devops/docker/"));
+    assert!(file_contains!(public, "atom.xml", "posts/tutorials/devops/nix/"));
 
     // Test section feeds
     assert!(file_exists!(public, "posts/tutorials/programming/atom.xml"));

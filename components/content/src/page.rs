@@ -77,6 +77,8 @@ pub struct Page {
     pub hidden: bool,
     /// Computed in_search_index
     pub in_search_index: bool,
+    /// Computed include_in_feeds
+    pub include_in_feeds: bool,
 
     // Those below only apply to sections and will be empty on pages
     /// All direct pages of that section
