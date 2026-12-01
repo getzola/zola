@@ -19,7 +19,7 @@ use tera::Tera;
 use walkdir::{DirEntry, WalkDir};
 
 use crate::queue::Queue;
-use config::{Config, IndexFormat, get_config};
+use config::{Config, IndexFormat};
 use content::{Kind, Library, Page, Taxonomy};
 use errors::{Context, Result, anyhow, bail};
 use relative_path::RelativePathBuf;
@@ -81,7 +81,7 @@ impl Site {
     pub fn new<P: AsRef<Path>, P2: AsRef<Path>>(path: P, config_file: P2) -> Result<Site> {
         let path = path.as_ref();
         let config_file = config_file.as_ref();
-        let mut config = get_config(&path.join(config_file))?;
+        let mut config = Config::from_file(path, &path.join(config_file))?;
 
         if let Some(theme) = config.theme.clone() {
             // Grab data from the extra section of the theme

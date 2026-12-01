@@ -16,6 +16,7 @@
 - Apply `ignored_content` only to content changes in `zola serve`
 - Fix line breaks in image alt text being dropped and replace them with spaces instead
 - Pages can now use `redirect_to`, they are considered as hidden if set
+- Extra themes/grammars are now resolved from the root dir of the site, not the config dir
 
 
 ## 0.23.6 (2026-09-12)
