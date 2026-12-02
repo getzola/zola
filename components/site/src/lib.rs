@@ -274,7 +274,7 @@ impl Site {
                         continue;
                     }
 
-                    self.add_page(section, false)?;
+                    self.add_page(section)?;
                 }
             } else {
                 page_paths.push(path.to_path_buf());
@@ -329,7 +329,7 @@ impl Site {
                 }
             }
 
-            self.add_page(page, false)?;
+            self.add_page(page)?;
         }
 
         let collisions = self.library.find_path_collisions(&self.config);
@@ -504,8 +504,7 @@ impl Site {
     }
 
     /// Add a page to the site
-    /// The `render` parameter is used in the serve command with --fast, when rebuilding a page.
-    pub fn add_page(&mut self, mut page: Page, render_md: bool) -> Result<()> {
+    pub fn add_page(&mut self, page: Page) -> Result<()> {
         for taxa_name in page.meta.taxonomies.keys() {
             if !self.config.has_taxonomy(taxa_name, &page.lang) {
                 bail!(
@@ -520,44 +519,11 @@ impl Site {
             self.permalinks.insert(page.file.relative.clone(), page.permalink.clone());
         }
 
-        if render_md {
-            let insert_anchor = self.resolve_insert_anchor(&page);
-
-            md_render::render_page(
-                &mut page,
-                self.renderer(),
-                &self.permalinks,
-                &self.library.colocated_assets,
-                &self.tera,
-                &self.config,
-                insert_anchor,
-            )?;
-        }
-
         let library = Arc::make_mut(&mut self.library);
         library.pages.remove(&page.file.path);
         library.insert(page);
 
         Ok(())
-    }
-
-    /// Adds a page to the site and render it
-    /// Only used in `zola serve --fast`
-    pub fn add_and_render_page(&mut self, path: &Path) -> Result<()> {
-        let page = Page::from_file(path, &self.config, &self.base_path)
-            .with_context(|| format!("Failed to parse `{}`", path.display()))?;
-        let is_section = page.is_section();
-        let old_meta = self.library.pages.get(path).map(|s| s.meta.clone());
-        self.add_page(page, true)?;
-        if is_section {
-            self.populate_sections();
-        }
-        let page = self.library.pages.get(path).unwrap();
-        // Only a section whose relevant settings changed needs its pages re-rendered
-        let render_pages =
-            is_section && old_meta.map(|m| page.needs_pages_render(&m)).unwrap_or(true);
-
-        Queue::single_page(self, page, render_pages).process()
     }
 
     /// Finds the insert_anchor for the given page
@@ -610,11 +576,6 @@ impl Site {
         let mut cache = RenderCache::new(&self.config);
         cache.build(&self.library, &self.taxonomies, &self.tera);
         self.cache = Arc::new(cache);
-    }
-
-    /// Create a Renderer for this site
-    fn renderer(&self) -> Renderer<'_> {
-        Renderer::new(&self.tera, &self.config, &self.library, &self.cache)
     }
 
     /// Inject live reload script tag if in live reload mode

@@ -22,7 +22,6 @@
 // WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 use std::cell::Cell;
-use std::ffi::OsStr;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpListener};
 use std::path::{MAIN_SEPARATOR, Path, PathBuf};
 use std::sync::mpsc::channel;
@@ -57,7 +56,7 @@ use site::sass::compile_sass;
 use site::{BuildMode, SITE_CONTENT, Site};
 use utils::fs::{clean_site_output_folder, copy_file, create_directory};
 
-use crate::fs_utils::{ChangeKind, SimpleFileSystemEventKind, filter_events};
+use crate::fs_utils::{ChangeKind, filter_events};
 use crate::messages;
 
 #[derive(Debug, PartialEq)]
@@ -540,7 +539,6 @@ pub fn serve(
     open: bool,
     include_drafts: bool,
     store_html: bool,
-    fast_rebuild: bool,
     no_port_append: bool,
     utc_offset: UtcOffset,
     extra_watch_paths: Vec<String>,
@@ -814,46 +812,12 @@ pub fn serve(
                     let start = Instant::now();
                     match change_kind {
                         ChangeKind::Content => {
-                            for (_, full_path, event_kind) in change_group.iter() {
+                            for (_, full_path, _) in change_group.iter() {
                                 log::info!("-> Content changed {}", full_path.display());
+                            }
 
-                                let can_do_fast_reload =
-                                    *event_kind != SimpleFileSystemEventKind::Remove;
-
-                                if fast_rebuild {
-                                    if can_do_fast_reload {
-                                        let filename = full_path
-                                            .file_name()
-                                            .unwrap_or_else(|| OsStr::new(""))
-                                            .to_string_lossy();
-                                        let res = if filename.ends_with(".md") {
-                                            site.add_and_render_page(full_path)
-                                        } else {
-                                            // an asset changed? a folder renamed?
-                                            // should we make it smarter so it doesn't reload the whole site?
-                                            Err(anyhow!("dummy"))
-                                        };
-
-                                        if res.is_err() {
-                                            if let Some(s) = recreate_site() {
-                                                site = s;
-                                            }
-                                        } else {
-                                            rebuild_done_handling(
-                                                &broadcaster,
-                                                res,
-                                                &full_path.to_string_lossy(),
-                                            );
-                                        }
-                                    } else {
-                                        // Should we be smarter than that? Is it worth it?
-                                        if let Some(s) = recreate_site() {
-                                            site = s;
-                                        }
-                                    }
-                                } else if let Some(s) = recreate_site() {
-                                    site = s;
-                                }
+                            if let Some(s) = recreate_site() {
+                                site = s;
                             }
                         }
                         ChangeKind::Templates => {

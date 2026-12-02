@@ -118,7 +118,7 @@ fn errors_on_unknown_taxonomies() {
     let mut page = Page::default();
     page.file.path = PathBuf::from("unknown/taxo.md");
     page.meta.taxonomies.insert("wrong".to_string(), vec![]);
-    let res = site.add_page(page, false);
+    let res = site.add_page(page);
     assert!(res.is_err());
     let err = res.unwrap_err();
     assert_eq!(

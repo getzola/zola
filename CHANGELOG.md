@@ -17,6 +17,7 @@
 - Fix line breaks in image alt text being dropped and replace them with spaces instead
 - Pages can now use `redirect_to`, they are considered as hidden if set
 - Extra themes/grammars are now resolved from the root dir of the site, not the config dir
+- Remove `zola serve --fast`: it was not working properly, it might be added back later
 
 
 ## 0.23.6 (2026-09-12)

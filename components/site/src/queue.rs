@@ -75,29 +75,22 @@ pub struct Queue<'a> {
 }
 
 impl<'a> Queue<'a> {
-    fn add_section_jobs(
-        &mut self,
-        section: &'a Page,
-        render_pages: bool,
-        seen_pages: &mut HashSet<&'a Path>,
-    ) {
+    fn add_section_jobs(&mut self, section: &'a Page, seen_pages: &mut HashSet<&'a Path>) {
         let pages: Vec<_> =
             section.pages.iter().map(|k| self.site.library.pages.get(k).unwrap()).collect();
 
         // With `transparent`, pages can belong to multiple sections and be processed
         // multiple times in parallel, which causes issues on Windows when copying files.
         // https://github.com/getzola/zola/issues/1599
-        if render_pages {
-            for page in &pages {
-                if page.meta.render && seen_pages.insert(&page.file.path) {
-                    self.jobs.push(Job::Page(page));
-                }
+        for page in &pages {
+            if page.meta.render && seen_pages.insert(&page.file.path) {
+                self.jobs.push(Job::Page(page));
             }
-            for key in &section.hidden_pages {
-                let page = self.site.library.pages.get(key).unwrap();
-                if page.meta.render && seen_pages.insert(&page.file.path) {
-                    self.jobs.push(Job::Page(page));
-                }
+        }
+        for key in &section.hidden_pages {
+            let page = self.site.library.pages.get(key).unwrap();
+            if page.meta.render && seen_pages.insert(&page.file.path) {
+                self.jobs.push(Job::Page(page));
             }
         }
 
@@ -138,17 +131,6 @@ impl<'a> Queue<'a> {
         }
     }
 
-    /// The jobs for a single page or section, `render_pages` only applies to a section
-    pub fn single_page(site: &'a Site, page: &'a Page, render_pages: bool) -> Self {
-        let mut queue = Self { jobs: vec![], site, paginators: vec![] };
-        if page.is_page() {
-            queue.jobs.push(Job::Page(page));
-        } else {
-            queue.add_section_jobs(page, render_pages, &mut HashSet::new());
-        }
-        queue
-    }
-
     pub fn full_build(site: &'a Site) -> Self {
         let mut queue =
             Queue { site, jobs: vec![Job::NotFound], paginators: Vec::with_capacity(100) };
@@ -170,7 +152,7 @@ impl<'a> Queue<'a> {
         // Pages + sections
         let mut seen_pages = HashSet::new();
         for section in site.library.pages.values().filter(|x| x.is_section()) {
-            queue.add_section_jobs(section, true, &mut seen_pages);
+            queue.add_section_jobs(section, &mut seen_pages);
         }
 
         // Orphan pages
