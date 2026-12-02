@@ -6,6 +6,8 @@ use fs_err as fs;
 use globset::GlobSet;
 use notify_debouncer_full::DebouncedEvent;
 use notify_debouncer_full::notify::event::*;
+use std::fmt;
+use std::fmt::Formatter;
 use std::path::{Path, PathBuf};
 use utils::fs::is_temp_file;
 
@@ -21,16 +23,30 @@ pub enum ChangeKind {
     ExtraPath,
 }
 
+impl fmt::Display for ChangeKind {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        match self {
+            ChangeKind::Content => f.write_str("Content"),
+            ChangeKind::Templates => f.write_str("Templates"),
+            ChangeKind::Themes => f.write_str("Themes"),
+            ChangeKind::StaticFiles => f.write_str("Static files"),
+            ChangeKind::Sass => f.write_str("Sass"),
+            ChangeKind::Config => f.write_str("Config"),
+            ChangeKind::ExtraPath => f.write_str("Extra path"),
+        }
+    }
+}
+
 /// This enum abstracts over the fine-grained group of enums in `notify`.
 #[derive(Clone, Debug, PartialEq)]
-pub enum SimpleFileSystemEventKind {
+enum SimpleFileSystemEventKind {
     Create,
     Modify,
     Remove,
 }
 
-// (partial path, full path, ..)
-pub type MeaningfulEvent = (PathBuf, PathBuf, SimpleFileSystemEventKind);
+// (partial path, full path)
+pub type MeaningfulEvent = (PathBuf, PathBuf);
 
 /// Filter `notify_debouncer_full` events. For events that we care about,
 /// return our internal simplified representation. For events we don't care about,
@@ -100,9 +116,8 @@ pub fn filter_events(
     events.sort_by_key(|e1| e1.time);
 
     // Use a map to keep only the last event that occurred for a particular path.
-    // Map `full_path -> (partial_path, simple_event_kind, change_kind)`.
-    let mut meaningful_events: HashMap<PathBuf, (PathBuf, SimpleFileSystemEventKind, ChangeKind)> =
-        HashMap::default();
+    // Map `full_path -> (partial_path, change_kind)`.
+    let mut meaningful_events: HashMap<PathBuf, (PathBuf, ChangeKind)> = HashMap::default();
 
     for (path, simple_kind) in events.iter().flat_map(|x| simplify_event(x)) {
         log::debug!(target: "file_change", "file change event: {path:?} {simple_kind:?}");
@@ -140,14 +155,14 @@ pub fn filter_events(
         }
 
         log::debug!(target: "file_change", "tracking meaningful file change event: path {:?}, partial_p {:?}, simple_kind {:?}, change_k {:?}", path, partial_p, simple_kind, change_k);
-        meaningful_events.insert(path.clone(), (partial_p, simple_kind, change_k));
+        meaningful_events.insert(path.clone(), (partial_p, change_k));
     }
 
     // Bin changes by change kind to support later iteration over batches of changes.
     let mut changes = HashMap::default();
-    for (full_path, (partial_path, event_kind, change_kind)) in meaningful_events.into_iter() {
+    for (full_path, (partial_path, change_kind)) in meaningful_events.into_iter() {
         let c = changes.entry(change_kind).or_insert(vec![]);
-        c.push((partial_path, full_path, event_kind));
+        c.push((partial_path, full_path));
     }
 
     changes

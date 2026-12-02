@@ -69,9 +69,6 @@ enum WatchMode {
 const METHOD_NOT_ALLOWED_TEXT: &[u8] = b"Method Not Allowed";
 const NOT_FOUND_TEXT: &[u8] = b"Not Found";
 
-// Templates used while rendering Markdown: reloading the registry isn't enough. See #2940.
-// const ALWAYS_FULL_REBUILD: &[&str] = &["anchor-link.html"];
-
 // This is dist/livereload.min.js from the LiveReload.js v3.2.4 release
 const LIVE_RELOAD: &str = include_str!("livereload.js");
 
@@ -712,14 +709,6 @@ pub fn serve(
         );
     };
 
-    let reload_templates = |site: &mut Site| {
-        rebuild_done_handling(
-            &broadcaster,
-            site.reload_templates(),
-            &site.templates_path.to_string_lossy(),
-        );
-    };
-
     let copy_static = |site: &Site, path: &Path, partial_path: &Path| {
         // Do nothing if the file/dir is on the ignore list
         if let Some(gs) = &site.config.ignored_static_globset
@@ -799,99 +788,44 @@ pub fn serve(
                 }
                 let format = format_description!("[year]-[month]-[day] [hour]:[minute]:[second]");
 
-                for (change_kind, change_group) in changes.iter() {
-                    let current_time =
-                        OffsetDateTime::now_utc().to_offset(utc_offset).format(&format);
-                    if let Ok(time_str) = current_time {
-                        log::info!("Change detected @ {time_str}");
-                    } else {
-                        // if formatting fails for some reason
-                        log::info!("Change detected");
-                    };
+                let current_time = OffsetDateTime::now_utc().to_offset(utc_offset).format(&format);
+                if let Ok(time_str) = current_time {
+                    log::info!("Change detected @ {time_str}");
+                } else {
+                    // if formatting fails for some reason
+                    log::info!("Change detected");
+                };
 
-                    let start = Instant::now();
-                    match change_kind {
-                        ChangeKind::Content => {
-                            for (_, full_path, _) in change_group.iter() {
-                                log::info!("-> Content changed {}", full_path.display());
-                            }
+                // Any content outside of static/sass will need a full rebuild
+                let needs_rebuild = changes
+                    .keys()
+                    .any(|k| !matches!(k, ChangeKind::StaticFiles | ChangeKind::Sass));
 
-                            if let Some(s) = recreate_site() {
-                                site = s;
-                            }
+                let start = Instant::now();
+                if needs_rebuild {
+                    for (change_kind, change_group) in changes.iter() {
+                        let paths = change_group
+                            .iter()
+                            .map(|(_, p)| p.display().to_string())
+                            .collect::<Vec<String>>()
+                            .join(", ");
+                        log::info!("-> {change_kind} changed: {paths}");
+                    }
+                    if let Some(s) = recreate_site() {
+                        site = s;
+                    }
+                } else {
+                    if let Some(change_group) = changes.get(&ChangeKind::StaticFiles) {
+                        for (partial_path, full_path) in change_group.iter() {
+                            copy_static(&site, full_path, partial_path);
                         }
-                        ChangeKind::Templates => {
-                            let full_paths: Vec<&PathBuf> =
-                                change_group.iter().map(|(_, p, _)| p).collect();
-                            let combined_paths = full_paths
-                                .iter()
-                                .map(|p| p.display().to_string())
-                                .collect::<Vec<String>>()
-                                .join(", ");
-                            log::info!("-> Template file(s) changed {combined_paths}");
-
-                            // let needs_full_rebuild = full_paths.iter().any(|p| {
-                            //     p.file_name()
-                            //         .and_then(|n| n.to_str())
-                            //         .is_some_and(|n| ALWAYS_FULL_REBUILD.contains(&n))
-                            // });
-                            // Temporary fix for https://github.com/getzola/zola/issues/3246
-                            let needs_full_rebuild = true;
-                            if needs_full_rebuild {
-                                log::info!("Rebuilding the site");
-                                if let Some(s) = recreate_site() {
-                                    site = s;
-                                }
-                            } else {
-                                log::info!("Reloading only template");
-                                reload_templates(&mut site)
-                            }
-                        }
-                        ChangeKind::StaticFiles => {
-                            for (partial_path, full_path, _) in change_group.iter() {
-                                copy_static(&site, full_path, partial_path);
-                            }
-                        }
-                        ChangeKind::Sass => {
-                            let full_paths = change_group.iter().map(|(_, p, _)| p).collect();
-                            reload_sass(&site, &full_paths);
-                        }
-                        ChangeKind::Themes => {
-                            // No need to iterate over change group since we're rebuilding the site.
-                            log::info!("-> Themes changed.");
-
-                            if let Some(s) = recreate_site() {
-                                site = s;
-                            }
-                        }
-                        ChangeKind::Config => {
-                            // No need to iterate over change group since we're rebuilding the site.
-                            log::info!(
-                                "-> Config changed. The browser needs to be refreshed to make the changes visible.",
-                            );
-
-                            if let Some(s) = recreate_site() {
-                                site = s;
-                            }
-                        }
-                        ChangeKind::ExtraPath => {
-                            let full_paths: Vec<&PathBuf> =
-                                change_group.iter().map(|(_, p, _)| p).collect();
-                            let combined_paths = full_paths
-                                .iter()
-                                .map(|p| p.display().to_string())
-                                .collect::<Vec<String>>()
-                                .join(", ");
-                            log::info!("-> {combined_paths} changed. Recreating whole site.");
-
-                            // We can't know exactly what to update when a user provides the path.
-                            if let Some(s) = recreate_site() {
-                                site = s;
-                            }
-                        }
-                    };
-                    messages::report_elapsed_time(start);
+                    }
+                    if let Some(change_group) = changes.get(&ChangeKind::Sass) {
+                        let full_paths = change_group.iter().map(|(_, p)| p).collect();
+                        reload_sass(&site, &full_paths);
+                    }
                 }
+                messages::report_elapsed_time(start);
             }
             Ok(Err(e)) => log::error!("File system event errors: {e:?}"),
             Err(e) => log::error!("File system event receiver errors: {e:?}"),

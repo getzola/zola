@@ -161,14 +161,6 @@ impl Site {
         self.live_reload = Some(live_reload_port);
     }
 
-    /// Reloads the templates and rebuild the site without re-markdown the Markdown.
-    pub fn reload_templates(&mut self) -> Result<()> {
-        self.tera = load_tera(&self.base_path, &self.config)?;
-        tpls::register_early_global_fns(self);
-        // TODO: be smarter than that, no need to recompile sass for example
-        self.build()
-    }
-
     pub fn set_base_url(&mut self, base_url: String) {
         self.config.base_url = base_url;
         let mut imageproc = self.imageproc.lock().expect("Couldn't lock imageproc (set_base_url)");
