@@ -657,6 +657,8 @@ fn can_build_site_with_pagination_for_taxonomy() {
             let mut pages = vec![];
 
             let pages_data = std::mem::replace(&mut library.pages, AHashMap::new());
+            let mut pages_data: Vec<_> = pages_data.into_iter().collect();
+            pages_data.sort_by(|(a, _), (b, _)| a.cmp(b));
             for (i, (_, mut page)) in pages_data.into_iter().enumerate() {
                 if page.is_section() {
                     pages.push(page);
@@ -736,7 +738,7 @@ fn can_build_site_with_pagination_for_taxonomy() {
     assert!(file_contains!(
         public,
         "sitemap.xml",
-        "<loc>https://replace-this-with-your-url.com/tags/a/page/8/</loc>"
+        &format!("<loc>https://replace-this-with-your-url.com/tags/a/page/{nb_a_pagers}/</loc>")
     ));
 
     // current_path
