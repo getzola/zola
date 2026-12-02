@@ -27,6 +27,7 @@ main() {
 }
 
 set -euo pipefail
+main "$@"
 ```
 
 ### Add the wrangler configuration
