@@ -56,17 +56,37 @@ fn get_relevant_event_kind(event_kind: &EventKind) -> Option<SimpleFileSystemEve
         | EventKind::Modify(ModifyKind::Name(RenameMode::To)) => Some(SimpleFileSystemEventKind::Modify),
         // Windows only reports remove events at the `Any` granularity.
         // `Other` sometimes represents unmount events in some filesystems.
-        EventKind::Remove(RemoveKind::Any | RemoveKind::File | RemoveKind::Folder | RemoveKind::Other) => {
+        EventKind::Remove(RemoveKind::Any | RemoveKind::File | RemoveKind::Folder | RemoveKind::Other)
+        // a rename from is effectively a removal
+        | EventKind::Modify(ModifyKind::Name(RenameMode::From)) => {
             Some(SimpleFileSystemEventKind::Remove)
         }
         EventKind::Any |
         // `Access` events according to docs are non-mutating, so it's safe to catch-all ignore them.
         EventKind::Access(_) |
         EventKind::Modify(
-            ModifyKind::Name(RenameMode::From | RenameMode::Both | RenameMode::Other) |
+            ModifyKind::Name(RenameMode::Both | RenameMode::Other) |
             ModifyKind::Metadata(MetadataKind::Any | MetadataKind::AccessTime | MetadataKind::Extended | MetadataKind::Other) |
             ModifyKind::Other) |
         EventKind::Other => None,
+    }
+}
+
+/// We need to remap some events to properly handle renames, eg a rename is a remove + modify
+/// We return a vec only for that reason.
+fn simplify_event(event: &Event) -> Vec<(&PathBuf, SimpleFileSystemEventKind)> {
+    match (&event.kind, event.paths.as_slice()) {
+        (EventKind::Modify(ModifyKind::Name(RenameMode::Both)), [from, to]) => {
+            vec![(from, SimpleFileSystemEventKind::Remove), (to, SimpleFileSystemEventKind::Modify)]
+        }
+        (kind, [path]) => get_relevant_event_kind(kind).map(|k| (path, k)).into_iter().collect(),
+        _ => {
+            log::error!(
+                "Skipping unsupported file system event with multiple paths: {:?}",
+                event.kind
+            );
+            vec![]
+        }
     }
 }
 
@@ -84,48 +104,30 @@ pub fn filter_events(
     let mut meaningful_events: HashMap<PathBuf, (PathBuf, SimpleFileSystemEventKind, ChangeKind)> =
         HashMap::default();
 
-    for event in events.iter() {
-        log::debug!(target: "file_change", "file change event: {:?}", event);
-
-        let simple_kind = get_relevant_event_kind(&event.event.kind);
-        if simple_kind.is_none() {
-            continue;
-        }
-
-        // We currently only handle notify events that report a single path per event.
-        if event.event.paths.len() != 1 {
-            log::error!(
-                "Skipping unsupported file system event with multiple paths: {:?}",
-                event.event.kind
-            );
-            continue;
-        }
-        let path = event.event.paths[0].clone();
+    for (path, simple_kind) in events.iter().flat_map(|x| simplify_event(x)) {
+        log::debug!(target: "file_change", "file change event: {path:?} {simple_kind:?}");
 
         // Since we debounce things, some files might already not exist anymore by the
         // time we get to them. Of course, if this was a removal event, the path won't
         // exist, but we do want to consider it meaningful.
-        if let Some(SimpleFileSystemEventKind::Remove) = simple_kind {
-        } else {
-            if !path.exists() {
-                log::debug!(target: "file_change", "skipping file change event because path does not exist");
-                continue;
-            }
+        if simple_kind != SimpleFileSystemEventKind::Remove && !path.exists() {
+            log::debug!(target: "file_change", "skipping file change event because path does not exist");
+            continue;
         }
 
-        let (change_k, partial_p) = detect_change_kind(root_dir, &path, config_path);
-        if change_k == ChangeKind::Content && is_ignored_file(ignored_content_globset, &path) {
+        let (change_k, partial_p) = detect_change_kind(root_dir, path, config_path);
+        if change_k == ChangeKind::Content && is_ignored_file(ignored_content_globset, path) {
             log::debug!(target: "file_change", "skipping file change event because it is ignored by content globset {:?}", ignored_content_globset);
             continue;
         }
 
-        if is_temp_file(&path) {
+        if is_temp_file(path) {
             log::debug!(target: "file_change", "skipping file change event because it is a temp file");
             continue;
         }
 
         // We only care about changes in non-empty folders
-        if path.is_dir() && is_folder_empty(&path) {
+        if path.is_dir() && is_folder_empty(path) {
             log::debug!(target: "file_change", "skipping file change event because it is an empty dir");
             continue;
         }
@@ -137,8 +139,8 @@ pub fn filter_events(
             continue;
         }
 
-        log::debug!(target: "file_change", "tracking meaningful file change event: path {:?}, partial_p {:?}, simple_kind {:?}, change_k {:?}", path, partial_p, simple_kind.as_ref().unwrap(), change_k);
-        meaningful_events.insert(path, (partial_p, simple_kind.unwrap(), change_k));
+        log::debug!(target: "file_change", "tracking meaningful file change event: path {:?}, partial_p {:?}, simple_kind {:?}, change_k {:?}", path, partial_p, simple_kind, change_k);
+        meaningful_events.insert(path.clone(), (partial_p, simple_kind, change_k));
     }
 
     // Bin changes by change kind to support later iteration over batches of changes.
@@ -248,6 +250,10 @@ mod tests {
             (
                 EventKind::Modify(ModifyKind::Name(RenameMode::To)),
                 Some(SimpleFileSystemEventKind::Modify),
+            ),
+            (
+                EventKind::Modify(ModifyKind::Name(RenameMode::From)),
+                Some(SimpleFileSystemEventKind::Remove),
             ),
             (EventKind::Remove(RemoveKind::Any), Some(SimpleFileSystemEventKind::Remove)),
             (EventKind::Remove(RemoveKind::File), Some(SimpleFileSystemEventKind::Remove)),

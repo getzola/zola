@@ -54,7 +54,7 @@ impl Function<TeraResult<Value>> for GetContent {
 
         let allow_missing: bool = kwargs.get::<bool>("allow_missing")?.unwrap_or(false);
 
-        let full_path = self.base_path.join(&path);
+        let full_path = self.base_path.join(path);
         let kind = if self.kind.is_some() { "Section" } else { "Page" };
         let not_found = || Error::message(format!("{kind} `{path}` not found."));
 
