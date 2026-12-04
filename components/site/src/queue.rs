@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use crate::{BuildMode, SITE_CONTENT, Site, feeds, minify, sitemap};
-use content::{Page, Section, Taxonomy, TaxonomyTerm};
+use content::{Page, Taxonomy, TaxonomyTerm};
 use errors::Result;
 use fs_err as fs;
 use rayon::prelude::*;
@@ -15,7 +15,7 @@ use utils::net::is_external_link;
 #[derive(Debug, Clone, PartialEq)]
 enum Feed<'a> {
     Site { lang: &'a str },
-    Section { section: &'a Section, pages: Vec<&'a Page> },
+    Section { section: &'a Page, pages: Vec<&'a Page> },
     Taxonomy { taxonomy: &'a Taxonomy, term: &'a TaxonomyTerm, path: PathBuf },
 }
 
@@ -23,8 +23,8 @@ enum Feed<'a> {
 enum Job<'a> {
     Alias { from: &'a str, to: &'a str },
     Page(&'a Page),
-    Section { section: &'a Section, path: PathBuf },
-    SectionAssets { section: &'a Section, path: PathBuf },
+    Section { section: &'a Page, path: PathBuf },
+    SectionAssets { section: &'a Page, path: PathBuf },
     Paginated { paginator_index: usize, pager_index: usize, path: PathBuf },
     TaxonomyList { taxonomy: &'a Taxonomy, path: PathBuf },
     TaxonomyTerm { taxonomy: &'a Taxonomy, term: &'a TaxonomyTerm, path: PathBuf },
@@ -75,29 +75,22 @@ pub struct Queue<'a> {
 }
 
 impl<'a> Queue<'a> {
-    fn add_section_jobs(
-        &mut self,
-        section: &'a Section,
-        render_pages: bool,
-        seen_pages: &mut HashSet<&'a Path>,
-    ) {
+    fn add_section_jobs(&mut self, section: &'a Page, seen_pages: &mut HashSet<&'a Path>) {
         let pages: Vec<_> =
             section.pages.iter().map(|k| self.site.library.pages.get(k).unwrap()).collect();
 
         // With `transparent`, pages can belong to multiple sections and be processed
         // multiple times in parallel, which causes issues on Windows when copying files.
         // https://github.com/getzola/zola/issues/1599
-        if render_pages {
-            for page in &pages {
-                if page.meta.render && seen_pages.insert(&page.file.path) {
-                    self.jobs.push(Job::Page(page));
-                }
+        for page in &pages {
+            if page.meta.render && seen_pages.insert(&page.file.path) {
+                self.jobs.push(Job::Page(page));
             }
-            for key in &section.hidden_pages {
-                let page = self.site.library.pages.get(key).unwrap();
-                if page.meta.render && seen_pages.insert(&page.file.path) {
-                    self.jobs.push(Job::Page(page));
-                }
+        }
+        for key in &section.hidden_pages {
+            let page = self.site.library.pages.get(key).unwrap();
+            if page.meta.render && seen_pages.insert(&page.file.path) {
+                self.jobs.push(Job::Page(page));
             }
         }
 
@@ -138,16 +131,6 @@ impl<'a> Queue<'a> {
         }
     }
 
-    pub fn single_page(site: &'a Site, page: &'a Page) -> Self {
-        Self { jobs: vec![Job::Page(page)], site, paginators: vec![] }
-    }
-
-    pub fn single_section(site: &'a Site, section: &'a Section, render_pages: bool) -> Self {
-        let mut queue = Self { jobs: vec![], site, paginators: vec![] };
-        queue.add_section_jobs(section, render_pages, &mut HashSet::new());
-        queue
-    }
-
     pub fn full_build(site: &'a Site) -> Self {
         let mut queue =
             Queue { site, jobs: vec![Job::NotFound], paginators: Vec::with_capacity(100) };
@@ -165,16 +148,11 @@ impl<'a> Queue<'a> {
                 queue.jobs.push(Job::Alias { from: alias, to: &page.permalink });
             }
         }
-        for (_, section) in &site.library.sections {
-            for alias in &section.meta.aliases {
-                queue.jobs.push(Job::Alias { from: alias, to: &section.permalink });
-            }
-        }
 
         // Pages + sections
         let mut seen_pages = HashSet::new();
-        for (_, section) in &site.library.sections {
-            queue.add_section_jobs(section, true, &mut seen_pages);
+        for section in site.library.pages.values().filter(|x| x.is_section()) {
+            queue.add_section_jobs(section, &mut seen_pages);
         }
 
         // Orphan pages
@@ -318,14 +296,8 @@ impl<'a> Queue<'a> {
         Ok(RenderedOutput { path, content, kind: OutputKind::Html })
     }
 
-    fn render_page(&'a self, page: &'a Page) -> Result<RenderedOutput> {
-        let content = self.renderer().render_page(page)?;
-        let path = PathBuf::from(&page.path).join("index.html");
-        Ok(RenderedOutput { path, content, kind: OutputKind::Html })
-    }
-
-    fn render_section(&self, section: &Section, path: &Path) -> Result<RenderedOutput> {
-        if let Some(redirect_to) = &section.meta.redirect_to {
+    fn render_content(&self, page: &Page, path: &Path) -> Result<RenderedOutput> {
+        if let Some(redirect_to) = &page.meta.redirect_to {
             let permalink: Cow<str> = if is_external_link(redirect_to) {
                 Cow::Borrowed(redirect_to)
             } else {
@@ -334,7 +306,7 @@ impl<'a> Queue<'a> {
             let content = render_redirect_template(&permalink, &self.site.tera)?;
             Ok(RenderedOutput { path: path.join("index.html"), content, kind: OutputKind::Html })
         } else {
-            let content = self.renderer().render_section(section)?;
+            let content = self.renderer().render_page(page)?;
             Ok(RenderedOutput { path: path.join("index.html"), content, kind: OutputKind::Html })
         }
     }
@@ -398,8 +370,13 @@ impl<'a> Queue<'a> {
 
         match feed {
             Feed::Site { lang } => {
-                let pages: Vec<_> =
-                    self.site.library.pages.values().filter(|p| p.lang == *lang).collect();
+                let pages: Vec<_> = self
+                    .site
+                    .library
+                    .pages
+                    .values()
+                    .filter(|p| p.is_page() && p.lang == *lang)
+                    .collect();
                 let feed_data =
                     feeds::prepare_feed(&pages, self.site.config.feed_limit, &self.site.cache);
                 let base_path = if *lang == self.site.config.default_language {
@@ -433,7 +410,7 @@ impl<'a> Queue<'a> {
                 let feed_data =
                     feeds::prepare_feed(pages, self.site.config.feed_limit, &self.site.cache);
                 let base_path = PathBuf::from(&section.path[1..]);
-                let cached_section = &self.site.cache.sections[&section.file.path].value;
+                let cached_section = &self.site.cache.pages[&section.file.path];
                 for feed_filename in &self.site.config.languages[&section.lang].feed_filenames {
                     let feed_url = self.site.make_feed_url(Some(&base_path), feed_filename);
                     let input = FeedInput {
@@ -443,8 +420,7 @@ impl<'a> Queue<'a> {
                         pages: &feed_data.pages,
                         last_updated: feed_data.last_updated.as_deref(),
                     };
-                    let content =
-                        self.renderer().render_section_feed(&input, cached_section.clone())?;
+                    let content = self.renderer().render_section_feed(&input, cached_section)?;
                     let path = base_path.join(feed_filename);
                     res.push(RenderedOutput {
                         path,
@@ -537,8 +513,8 @@ impl<'a> Queue<'a> {
     fn execute_job(&self, job: &Job<'a>) -> Result<Vec<RenderedOutput>> {
         match job {
             Job::Alias { from, to } => Ok(vec![self.render_alias(from, to)?]),
-            Job::Page(page) => Ok(vec![self.render_page(page)?]),
-            Job::Section { section, path } => Ok(vec![self.render_section(section, path)?]),
+            Job::Page(page) => Ok(vec![self.render_content(page, Path::new(&page.path))?]),
+            Job::Section { section, path } => Ok(vec![self.render_content(section, path)?]),
             Job::SectionAssets { .. } => Ok(Vec::new()),
             Job::Paginated { paginator_index, pager_index, path } => {
                 self.render_paginated(*paginator_index, *pager_index, path)
