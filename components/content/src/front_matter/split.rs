@@ -8,13 +8,13 @@ use std::sync::LazyLock;
 
 static TOML_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
-        r"^[[:space:]]*\+\+\+[[:space:]]*(\r?\n(?s).*?(?-s))\+\+\+[[:space:]]*(?:$|(?:\r?\n((?s).*(?-s))$))",
+        r"^[[:space:]]*\+\+\+[[:space:]]*(\r?\n(?:(?s).*?\n)?[[:blank:]]*)\+\+\+[[:space:]]*(?:$|(?:\r?\n((?s).*(?-s))$))",
     )
     .unwrap()
 });
 
 static YAML_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^[[:space:]]*---[[:space:]]*(\r?\n(?s).*?(?-s))---[[:space:]]*(?:$|(?:\r?\n((?s).*(?-s))$))")
+    Regex::new(r"^[[:space:]]*---[[:space:]]*(\r?\n(?:(?s).*?\n)?[[:blank:]]*)---[[:space:]]*(?:$|(?:\r?\n((?s).*(?-s))$))")
         .unwrap()
 });
 
@@ -205,6 +205,19 @@ date: 2002-10-02T15:00:00Z
         let (front_matter, content) = split_content(Path::new(""), content, Kind::Page).unwrap();
         assert_eq!(content, expected);
         assert_eq!(front_matter.title.unwrap(), "Title");
+    }
+
+    #[test]
+    fn closing_delimiter_must_start_a_line() {
+        let toml = "+++\ntitle = \"Title\"\ndescription = \"\"\"\nfoo +++\n\"\"\"\n+++\nHello\n";
+        let (front_matter, content) = split_content(Path::new(""), toml, Kind::Page).unwrap();
+        assert_eq!(content, "Hello\n");
+        assert_eq!(front_matter.title.unwrap(), "Title");
+
+        let yaml = "---\ntitle: Title---\ndate: 2002-10-12\n---\nHello\n";
+        let (front_matter, content) = split_content(Path::new(""), yaml, Kind::Page).unwrap();
+        assert_eq!(content, "Hello\n");
+        assert_eq!(front_matter.title.unwrap(), "Title---");
     }
 
     #[test_case(r#"
