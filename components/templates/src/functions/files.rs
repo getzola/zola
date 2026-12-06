@@ -148,9 +148,9 @@ impl Function<TeraResult<String>> for GetUrl {
 
             match resolve_internal_link(&path_with_lang, &self.permalinks) {
                 Ok(resolved) => Ok(resolved.permalink),
-                Err(_) => Err(Error::message(
-                    "`get_url`: could not resolve URL for link `{path_with_lang}` not found.",
-                )),
+                Err(_) => Err(Error::message(format!(
+                    "`get_url`: could not resolve URL for link `{path_with_lang}` not found."
+                ))),
             }
         } else {
             // anything else
@@ -506,6 +506,27 @@ title = "A title"
         let ctx = Context::new();
         let err = get_url.call(kwargs, &State::new(&ctx)).unwrap_err();
         assert!(err.to_string().contains("is not an authorized language"));
+    }
+
+    #[test]
+    fn error_names_the_link_that_could_not_be_resolved() {
+        let config = Config::parse(CONFIG_DATA).unwrap();
+        let dir = create_temp_dir();
+        let get_url = GetUrl::new(
+            dir.path().to_path_buf(),
+            config,
+            HashMap::new(),
+            PathBuf::new(),
+            AHashMap::new(),
+        );
+
+        let kwargs = Kwargs::from([
+            ("path", tera::Value::from("@/a_section/a_page.md")),
+            ("lang", tera::Value::from("en")),
+        ]);
+        let ctx = Context::new();
+        let err = get_url.call(kwargs, &State::new(&ctx)).unwrap_err();
+        assert!(err.to_string().contains("`@/a_section/a_page.en.md`"));
     }
 
     #[test]
