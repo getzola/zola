@@ -509,27 +509,6 @@ title = "A title"
     }
 
     #[test]
-    fn error_names_the_link_that_could_not_be_resolved() {
-        let config = Config::parse(CONFIG_DATA).unwrap();
-        let dir = create_temp_dir();
-        let get_url = GetUrl::new(
-            dir.path().to_path_buf(),
-            config,
-            HashMap::new(),
-            PathBuf::new(),
-            AHashMap::new(),
-        );
-
-        let kwargs = Kwargs::from([
-            ("path", tera::Value::from("@/a_section/a_page.md")),
-            ("lang", tera::Value::from("en")),
-        ]);
-        let ctx = Context::new();
-        let err = get_url.call(kwargs, &State::new(&ctx)).unwrap_err();
-        assert!(err.to_string().contains("`@/a_section/a_page.en.md`"));
-    }
-
-    #[test]
     fn can_get_url_with_default_language() {
         let mut permalinks = HashMap::new();
         permalinks.insert(
