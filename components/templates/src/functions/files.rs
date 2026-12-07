@@ -148,9 +148,9 @@ impl Function<TeraResult<String>> for GetUrl {
 
             match resolve_internal_link(&path_with_lang, &self.permalinks) {
                 Ok(resolved) => Ok(resolved.permalink),
-                Err(_) => Err(Error::message(
-                    "`get_url`: could not resolve URL for link `{path_with_lang}` not found.",
-                )),
+                Err(_) => Err(Error::message(format!(
+                    "`get_url`: could not resolve URL for link `{path_with_lang}` not found."
+                ))),
             }
         } else {
             // anything else
