@@ -213,7 +213,17 @@ An alternative to `katex-rs` is
   > options to be exposed in some manner, since users may want custom macros,
   > configuration for equation numbering, and other advanced options.
 
-  I'm interested in what that exposure would look like.
+  If I'm reading correctly, that requires `katex-rs` crate,
+  and then we decide on a specification of how to write those options
+  in `zola.toml` so that the compiler would then pass on to whichever crate we use.
+  I'm interested in what that might look like.
+- @wakamex was interested in per-page switch:
+
+  > one thing i really need is a per-page opt-in so i can turn it on for the 15
+  > pages and avoid escaping every $ on 1300+ pages
+
+  I'm curious if others would want this feature.
+  It does add some complexity to the configuration.
 
 ## Future possibilities
 
