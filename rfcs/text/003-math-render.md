@@ -163,6 +163,9 @@ For `katex`, the suggestion was to use <https://github.com/katex-rs/katex-rs>
 in order to do the compilation at compile time,
 without having to muck around with a JavaScript interpreter.
 
+The [Prior Art][prior-art] section actually has a lot of fairly complete
+examples that already implement all of this and more than that.
+
 ## Drawbacks
 
 [drawbacks]: #drawbacks
