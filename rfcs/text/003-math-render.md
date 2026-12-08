@@ -233,14 +233,12 @@ An alternative to `katex-rs` is
 
 There was some enthusiasm for using Typst instead of LaTeX.
 This is much bigger in scope, since Typst is a large crate.
-Also, Typst and LaTeX are not mutually intelligible,
-so switching between the two is not generally possible.
 
-[Typst's HTML conversion is WIP](https://typst.app/docs/reference/html/).
+[Typst has HTML conversion as WIP](https://typst.app/docs/reference/html/).
 However, even in this state,
-there is arguably less of a demand for this feature:
+there is arguably less of a demand for this to be part of Zola:
 if you are using Typst syntax to create your posts,
-you could probably use Typst rather than Zola as the SSG anyway.
+I would say might want to use Typst rather than Zola as the SSG anyway.
 
 Note that Typst and LaTeX syntax are **not mutually compatible**,
 because the markup language is completely different.
