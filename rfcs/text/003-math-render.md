@@ -215,7 +215,7 @@ An alternative to `katex-rs` is
 
   If I'm reading correctly, that requires `katex-rs` crate,
   and then we decide on a specification of how to write those options
-  in `zola.toml` so that the compiler would then pass on to `katex-rs`.
+  in `zola.toml` so that Zola would then pass on to `katex-rs`.
   I'm interested in what that might look like.
 - @wakamex was interested in per-page switch:
 
