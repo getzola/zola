@@ -206,7 +206,7 @@ An alternative to `katex-rs` is
     Another one is `passthrough`.
 - Do we prefer `math-core` or `katex-rs`?
 - Should we support some options to allow configuration within KaTeX?
-  @ateretin wrote the following:
+  @aterenin wrote the following:
 
   > If rendering is supported, I would strongly encourage KaTeX to be the engine
   > of choice, and would even more strongly encourage all of its configuration
