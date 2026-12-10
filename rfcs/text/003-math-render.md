@@ -52,7 +52,8 @@ which is an abomination.
 (2) This pushes the burden of rendering the math onto the client;
 for example, they would need to have JavaScript enabled.
 Since Zola is for mostly static sites,
-it makes sense we might want Zola to handle the compilation at compile time (say, as an SVG).
+it makes sense we might want Zola to handle the compilation at compile time
+(say, via MathML).
 Then the author can be assured the math will render correctly and uniformly
 for viewers of the website.
 
@@ -65,8 +66,9 @@ people who write math in Markdown are often used to this anyway.
 
 ## Guide-level explanation
 
-Besides the default `"none"`, we support two main options, `"browser"` and `"katex"`.
-The option `"browser"` does browser-only rendering:
+Besides the default `"none"`, we support two main options,
+`"passthrough"` and `"mathml"`.
+The option `"passthrough"` does browser-only rendering:
 this is [#2708](https://github.com/getzola/zola/pull/2708):
 all we do is turn on `Options::ENABLE_MATH`
 and otherwise leave everything else exactly the same.
@@ -78,8 +80,15 @@ Math rendering can be enabled and configured in your `config.toml`:
 
 ```toml
 [markdown.math]
-# Enable math rendering - options: "none" (default), "browser", "katex"
-engine = "katex"
+# Enable math rendering - options: "none" (default), "passthrough", "mathml"
+engine = "mathml"
+```
+
+In addition, we allow the option to be overriden per page
+
+```toml
+[extra]
+math = "none" # options: "none" (default), "passthrough", "mathml"
 ```
 
 ### Writing Math Expressions
@@ -100,25 +109,11 @@ $$
 
 ### Rendering Options
 
-#### [KaTeX](https://katex.org) crate `katex-rs`
+#### MathML
 
-KaTeX is an alternative rendering engine providing:
+Via [math-core](https://crates.io/crates/math-core) crate, at compile time.
 
-- Traditional LaTeX syntax support
-- Wide symbol coverage
-
-Rendered expressions are cached.
-
-I think this still requires adding the `katex.css` file
-into the HTML template (but no Javascript), e.g.
-
-```html
-<link rel="stylesheet"
-      href="https://cdn.jsdelivr.net/npm/katex/dist/katex.min.css"
-      crossorigin="anonymous">
-```
-
-#### Browser-only
+#### Passthrough (browser-only)
 
 Do not do any rendering at compilation time.
 All we do is pass in `Options::ENABLE_MATH` to `pulldown-cmark`
@@ -157,9 +152,9 @@ Example code for template to do this rendering
 
 The first step is to add `Options::ENABLE_MATH`
 to make sure the Markdown rendering preserves the math elements as-is.
-For `browser`, that's all that needs to be done.
+For `passthrough`, that's all that needs to be done.
 
-For `katex`, the suggestion was to use <https://github.com/katex-rs/katex-rs>
+For `mathml`, the suggestion was to use <https://crates.io/crates/math-core>
 in order to do the compilation at compile time,
 without having to muck around with a JavaScript interpreter.
 
@@ -170,23 +165,22 @@ examples that already implement all of this and more than that.
 
 [drawbacks]: #drawbacks
 
-- One additional dependency `katex-rs`,
-- Users who have some posts in math and some not in math
-  might have to escape all the dollar signs in the non-math posts
-  to use this feature.
+- One additional dependency `math-core`.
+- Users might have to escape some dollar signs.
 
 ## Rationale and alternatives
 
 [rationale-and-alternatives]: #rationale-and-alternatives
 
-An alternative to `katex-rs` is
-<https://github.com/tmke8/math-core>.
+An alternative to `math-core` is
+<https://github.com/katex-rs/katex-rs>
+(this in fact has more daily downloads than math-core).
 
 ## Prior art
 
 [prior-art]: #prior-art
 
-- [#2708](https://github.com/getzola/zola/pull/2708) is implementing what I call `browser` above.
+- [#2708](https://github.com/getzola/zola/pull/2708) is implementing what I call `passthrough` above.
 - The [Discourse thread](https://zola.discourse.group/t/add-opt-in-tex-math-parsing-for-markdown/2964/4)
   provides an RFC but only for the scope of 2708.
 - The much older [#2791](https://github.com/getzola/zola/pull/2791)
@@ -194,18 +188,19 @@ An alternative to `katex-rs` is
   See [cestef's proposal](https://github.com/cestef/zola/blob/fe7d68329bc2300bdcd9b91609deec5064dbe2de/docs/content/documentation/content/math.md?plain=1).
 - cestef has a [newer rewrite](https://github.com/getzola/zola/compare/next...cestef:zola:feat/math-mathml)
   again for both `katex` and `typst`.
+- wakamex has a [fork implementing `math-core`](https://github.com/wakamex/zola/commit/04ab32167c947d43aeb2cc31f3a17a00175f6c7b)
 
 ## Unresolved questions
 
 [unresolved-questions]: #unresolved-questions
 
-- Would it be prudent to get the `browser` option out the door quickly first
-  before working on the katex version?
-  - Also is there a better name than `browser`?
-    I thought about `client` too, don't love either.
-    Another one is `passthrough`.
-- Do we prefer `math-core` or `katex-rs`?
-- Should we support some options to allow configuration within KaTeX?
+- Would it be prudent to get the `passthrough` option out the door quickly first
+  before working on the server-side compiled version?
+
+- Do we have interest in also adding KaTeX as an option?
+  This would presumably be with the `katex-rs` crate.
+
+- Should we support some options to allow configuration?
   @aterenin wrote the following:
 
   > If rendering is supported, I would strongly encourage KaTeX to be the engine
@@ -213,17 +208,12 @@ An alternative to `katex-rs` is
   > options to be exposed in some manner, since users may want custom macros,
   > configuration for equation numbering, and other advanced options.
 
-  If I'm reading correctly, that requires `katex-rs` crate,
-  and then we decide on a specification of how to write those options
-  in `zola.toml` so that Zola would then pass on to `katex-rs`.
-  I'm interested in what that might look like.
-- @wakamex was interested in per-page switch:
-
-  > one thing i really need is a per-page opt-in so i can turn it on for the 15
-  > pages and avoid escaping every $ on 1300+ pages
-
-  I'm curious if others would want this feature.
-  It does add some complexity to the configuration.
+  The [example configuration file from math-core](https://github.com/tmke8/math-core)
+  is currently in TOML, so we could consider appending it to `zola.toml`
+  and reading those options in.
+  (Although it may not [stay that way](https://github.com/tmke8/math-core/issues/772).)
+  This would for example allow the use of custom macros
+  like `bb = '\mathbb{#1}'`.
 
 ## Future possibilities
 
