@@ -87,8 +87,8 @@ engine = "mathml"
 In addition, we allow the option to be overriden per page
 
 ```toml
-[extra]
-math = "none" # options: "none" (default), "passthrough", "mathml"
+# optional, per page. default: unset, which uses the site's markdown.math.engine
+math = "mathml" # or "none", "passthrough"
 ```
 
 ### Writing Math Expressions
