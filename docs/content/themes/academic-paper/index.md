@@ -3,14 +3,14 @@
 title = "Academic Paper"
 description = "A Zola theme for a blog-post-style website to facilitate scientific communication of your academic paper"
 template = "theme.html"
-date = 2026-11-19T15:24:29-08:00
+date = 2026-12-06T15:37:30+11:00
 
 [taxonomies]
 theme-tags = []
 
 [extra]
-created = 2026-11-19T15:24:29-08:00
-updated = 2026-11-19T15:24:29-08:00
+created = 2026-12-06T15:37:30+11:00
+updated = 2026-12-06T15:37:30+11:00
 repository = "https://github.com/aterenin/academic-paper.git"
 homepage = "https://github.com/aterenin/academic-paper"
 minimum_version = "0.23.0"

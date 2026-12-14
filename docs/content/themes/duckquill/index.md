@@ -3,14 +3,14 @@
 title = "Duckquill"
 description = "Modern, pretty, and clean theme"
 template = "theme.html"
-date = 2026-08-27T00:51:52+02:00
+date = 2026-12-09T21:12:50+01:00
 
 [taxonomies]
 theme-tags = []
 
 [extra]
-created = 2026-08-27T00:51:52+02:00
-updated = 2026-08-27T00:51:52+02:00
+created = 2026-12-09T21:12:50+01:00
+updated = 2026-12-09T21:12:50+01:00
 repository = "https://codeberg.org/daudix/duckquill.git"
 homepage = "https://codeberg.org/daudix/duckquill"
 minimum_version = "0.23.0"

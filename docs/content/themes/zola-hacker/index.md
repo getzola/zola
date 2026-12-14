@@ -3,17 +3,17 @@
 title = "zola-hacker"
 description = "Hacker is a theme for Zola"
 template = "theme.html"
-date = 2026-08-29T11:45:50-04:00
+date = 2026-12-13T11:00:56-05:00
 
 [taxonomies]
 theme-tags = []
 
 [extra]
-created = 2026-08-29T11:45:50-04:00
-updated = 2026-08-29T11:45:50-04:00
+created = 2026-12-13T11:00:56-05:00
+updated = 2026-12-13T11:00:56-05:00
 repository = "https://github.com/en9inerd/zola-hacker"
 homepage = "https://github.com/en9inerd/zola-hacker"
-minimum_version = "0.19.1"
+minimum_version = "0.23.2"
 license = "MIT"
 demo = "https://zola-hacker.enginerd.io/"
 
@@ -32,7 +32,7 @@ Zola Hacker is a minimalistic theme for Zola, inspired by the [Hacker theme](htt
 
 ## Requirements
 
-Before using the theme, you need to install the [Zola](https://www.getzola.org/documentation/getting-started/installation/) ≥ 0.23.4.
+Before using the theme, you need to install the [Zola](https://www.getzola.org/documentation/getting-started/installation/) ≥ 0.23.2.
 
 ## Quick Start
 
@@ -139,14 +139,35 @@ The following options should be under the `[extra]` in `zola.toml`
 - `timeformat` - the timeformat for the blog article published date
 - `timezone` - the timezone for the blog article published date
 - `edit_page` - whether to show the edit page in the github repo for your posts
+- `simplified_tags` - link post tags to a single tags page instead of the per-tag taxonomy pages (see below)
 - `menu` - set the menu items for your site
 - `contact_form_script_id` - the script id for the contact form based on [Google Script](https://github.com/en9inerd/learn-to-send-email-via-google-script-html-no-server)
-- `[extra.github]` - set the GitHub metadata for your site
+- `[extra.github]` - set the GitHub metadata for your site (`username`, `repo`, and optional `branch` used by the edit link, defaults to `master`)
 - `[extra.giscus]` - set the Giscus settings for your site to enable the comments. Please use own settings from the [Giscus](https://giscus.app/) website
-- `[extra.opengraph]` - set the Open Graph metadata for your site
+- `opengraph` - whether to add Open Graph and Twitter card metadata to pages
 - `[extra.pgp_key]` - set pgp key in the footer for certain pages
-- `social_links` - set the social media links in the footer
+- `social_links` - set the social media links in the footer. Supported platforms are defined in
+  `templates/partials/svg-icons.html`; to change them, put your own list in `data/socials.yml` of your site
 ...
+
+#### Simplified tags page
+
+With `simplified_tags = true`, post tags link to anchors on a single page rendered by `tags.html`.
+Create that page in `content/pages/tags.md`:
+
+```toml
++++
+title = "Tags"
+path = "tags"
+template = "tags.html"
++++
+```
+
+and stop Zola from rendering its own `/tags/` pages, which would use the same path:
+
+```toml
+taxonomies = [{ name = "tags", render = false }]
+```
 
 ### Templates
 
