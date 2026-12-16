@@ -324,6 +324,25 @@ fn resize_image_png_avif() {
 }
 
 #[test]
+fn resize_image_avif_png() {
+    image_op_test(
+        "avif.avif",
+        "scale",
+        Some(150),
+        Some(150),
+        "png",
+        None,
+        None,
+        "png",
+        150,
+        150,
+        300,
+        380,
+        "lanczos3",
+    );
+}
+
+#[test]
 fn resize_image_webp_jpg() {
     image_op_test(
         "webp.webp",
@@ -870,13 +889,13 @@ fn check_icc_data_preserved(source_img: &str, target_format: &str) {
 
 #[test]
 fn preserve_color_profile() {
-    // TODO:
-    // - Missing a test for preserving color profiles when loading AVIF,
-    //   which we would theoretically support if we could load AVIF.
-    // - Missing a test for preserving color profiles when saving AVIF,
-    //   which is a feature missing from upstream `image`.
+    // TODO: Missing a test for preserving color profiles when saving AVIF,
+    // which is a feature missing from upstream `image`.
 
     // these all don’t have ICC data
+    check_icc_data_preserved("avif.avif", "jpg");
+    check_icc_data_preserved("avif.avif", "png");
+    check_icc_data_preserved("avif.avif", "webp");
     check_icc_data_preserved("exif_0.jpg", "jpg");
     check_icc_data_preserved("exif_0.jpg", "png");
     check_icc_data_preserved("exif_0.jpg", "webp");
