@@ -95,10 +95,6 @@ pub enum Command {
         #[clap(long)]
         store_html: bool,
 
-        /// Only rebuild the minimum on change - useful when working on a specific page/section
-        #[clap(short = 'f', long)]
-        fast: bool,
-
         /// Default append port to the base url.
         #[clap(long)]
         no_port_append: bool,

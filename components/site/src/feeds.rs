@@ -39,7 +39,7 @@ pub fn prepare_feed(
     let mut pages: Vec<_> = all_pages
         .iter()
         .copied()
-        .filter(|p| p.meta.date.is_some() && p.meta.include_in_feeds && p.meta.render && !p.hidden)
+        .filter(|p| p.meta.date.is_some() && p.include_in_feeds && p.meta.render && !p.hidden)
         .collect();
 
     pages.par_sort_unstable_by(|a, b| {
@@ -59,7 +59,7 @@ pub fn prepare_feed(
     let serialized_pages = pages
         .iter()
         .take(num_entries)
-        .map(|page| cache.pages.get(&page.file.path).unwrap().value.clone())
+        .map(|page| cache.pages.get(&page.file.path).unwrap().current.clone())
         .collect::<Vec<_>>();
 
     FeedData { pages: serialized_pages, last_updated }
