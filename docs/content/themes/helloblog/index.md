@@ -3,19 +3,19 @@
 title = "helloblog"
 description = "A glassmorphism personal blog theme for Zola with multilingual support, dark mode, local search and rich Markdown components."
 template = "theme.html"
-date = 2026-11-10T00:48:24+08:00
+date = 2026-12-19T10:15:12+08:00
 
 [taxonomies]
 theme-tags = ['blog', 'personal', 'multilingual', 'dark-mode', 'glassmorphism', 'search', 'taxonomies', 'responsive']
 
 [extra]
-created = 2026-11-10T00:48:24+08:00
-updated = 2026-11-10T00:48:24+08:00
+created = 2026-12-19T10:15:12+08:00
+updated = 2026-12-19T10:15:12+08:00
 repository = "https://github.com/Cnkrru/zola-theme-helloblog.git"
 homepage = "https://github.com/Cnkrru/zola-theme-helloblog"
 minimum_version = "0.23.6"
 license = "MIT"
-demo = "https://helloblog.pages.dev/"
+demo = "https://zola.cnkrru.top/"
 
 [extra.author]
 name = "Cnkrru"
@@ -30,7 +30,7 @@ English | [简体中文](README.zh-CN.md)
 
 A glassmorphism personal blog theme for Zola — bilingual content, light/dark modes, local search, and a rich set of Markdown writing components.
 
-**Demo:** https://helloblog.pages.dev/
+**Demo:** https://zola.cnkrru.top/
 
 Articles and the configuration guide live on the demo site: start with **Theme Introduction**, then follow **Configuration Guide** to set up your own site.
 
@@ -40,7 +40,7 @@ Articles and the configuration guide live on the demo site: start with **Theme I
 - Bilingual (Chinese / English) with a translation-aware language switcher
 - Local search without a backend, plus archive and tag pages
 - Article table of contents, reading progress, related posts, previous/next links
-- Markdown writing components: tip / warning / danger / info, tabs, steps, code groups, details, timeline, flow, file tree, diff, console, mermaid, Q&A, compare, quote cards
+- Markdown writing components: tip / warning / danger / info, tabs, steps, code groups, details, timeline, flow, file tree, diff, console, Q&A, compare, quote cards
 - giscus comments, Busuanzi analytics, music player
 - SEO: canonical, hreflang, Open Graph / Twitter cards, JSON-LD, Atom feed, sitemap, robots.txt
 - No Node.js needed — one `zola build` produces the whole site
