@@ -102,10 +102,16 @@ fn make_path_with_lang(path: String, lang: &str, config: &Config) -> TeraResult<
 
 impl Function<TeraResult<String>> for GetUrl {
     fn call(&self, kwargs: Kwargs, state: &State) -> TeraResult<String> {
-        let path: String = kwargs.must_get("path")?;
+        let mut path: String = kwargs.must_get("path")?;
         let cachebust: bool = kwargs.get("cachebust")?.unwrap_or(false);
         let trailing_slash: bool = kwargs.get("trailing_slash")?.unwrap_or(false);
         let explicit_lang: Option<String> = kwargs.get("lang")?;
+
+        // Paths from `page.assets` don't start with @
+        let unprefixed = path.trim_start_matches('/');
+        if self.colocated_assets.contains_key(unprefixed) {
+            path = format!("@/{unprefixed}");
+        }
 
         // if it starts with @/, resolve it as an internal link
         if let Some(stripped) = path.strip_prefix("@/") {
@@ -618,8 +624,22 @@ title = "A title"
             resolve("@/a_section/an_article/graph.jpg", "en").unwrap(),
             "https://remplace-par-ton-url.fr/en/a_section/the_article/graph.jpg"
         );
+        // Same thing without the @
+        assert_eq!(
+            resolve("/a_section/an_article/graph.jpg", "fr").unwrap(),
+            "https://remplace-par-ton-url.fr/a_section/mon_article/graph.jpg"
+        );
+        assert_eq!(
+            resolve("/a_section/an_article/graph.jpg", "en").unwrap(),
+            "https://remplace-par-ton-url.fr/en/a_section/the_article/graph.jpg"
+        );
         // Unknown asset errors
         assert!(resolve("@/a_section/my-article/missing.jpg", "fr").is_err());
+        // Without the @ it's just a normal path
+        assert_eq!(
+            resolve("/a_section/an_article/missing.jpg", "fr").unwrap(),
+            "https://remplace-par-ton-url.fr/a_section/an_article/missing.jpg"
+        );
     }
 
     #[test]

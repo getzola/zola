@@ -22,7 +22,7 @@ fn can_parse_site() {
     site.load().unwrap();
 
     // Correct number of pages (sections do not count as pages, draft are ignored)
-    assert_eq!(site.library.pages.values().filter(|p| p.is_page()).count(), 42);
+    assert_eq!(site.library.pages.values().filter(|p| p.is_page()).count(), 43);
     let posts_path = path.join("content").join("posts");
 
     // Make sure the page with a url doesn't have any sections
@@ -40,7 +40,7 @@ fn can_parse_site() {
     // And that the sections are correct
     let index_section = site.library.pages.get(&path.join("content").join("_index.md")).unwrap();
     assert_eq!(index_section.subsections.len(), 5);
-    assert_eq!(index_section.pages.len(), 5);
+    assert_eq!(index_section.pages.len(), 6);
     assert!(index_section.ancestors.is_empty());
 
     let posts_section = site.library.pages.get(&posts_path.join("_index.md")).unwrap();
@@ -943,6 +943,19 @@ fn can_resolve_colocated_assets_with_internal_links() {
         "posts/with-assets/index.html",
         "https://replace-this-with-your-url.com/posts/with-assets/with.js"
     ));
+}
+
+// https://github.com/getzola/zola/issues/3342
+#[test]
+fn can_get_url_of_colocated_assets_with_date_prefix() {
+    let (_, _tmp_dir, public) = build_site("test_site");
+    let page = "dated-assets/index.html";
+    let url = "https://replace-this-with-your-url.com/dated-assets/notes.txt";
+    assert!(file_exists!(public, "dated-assets/notes.txt"));
+    assert!(file_contains!(public, page, &format!("without @: {url}")));
+    assert!(file_contains!(public, page, &format!("with @: {url}")));
+    assert!(file_contains!(public, page, &format!("from current.assets: {url}")));
+    assert!(file_contains!(public, page, &format!("cachebusted: {url}?h=")));
 }
 
 #[test]
