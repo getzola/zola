@@ -3,14 +3,14 @@
 title = "abridge"
 description = "A fast and lightweight Zola theme using semantic html, a class-light abridge.css, and No mandatory JS."
 template = "theme.html"
-date = 2026-12-06T20:46:16-08:00
+date = 2026-12-20T20:47:30-08:00
 
 [taxonomies]
 theme-tags = []
 
 [extra]
-created = 2026-12-06T20:46:16-08:00
-updated = 2026-12-06T20:46:16-08:00
+created = 2026-12-20T20:47:30-08:00
+updated = 2026-12-20T20:47:30-08:00
 repository = "https://github.com/Jieiku/abridge.git"
 homepage = "https://github.com/jieiku/abridge"
 minimum_version = "0.23.6"
@@ -68,6 +68,7 @@ Maintenance of this project is made possible by all the <a href="https://github.
 - Social icon links in footer.
 - Responsive design. (mobile first)
 - Video Components: [YouTube](https://abridge.pages.dev/video-streaming-sites/overview-embed-youtube/), [Vimeo](https://abridge.pages.dev/video-streaming-sites/overview-embed-vimeo/), [Streamable](https://abridge.pages.dev/video-streaming-sites/overview-embed-streamable/).
+- Facade for Youtube, Vimeo, Streamable, so that pages remain lightweight and fast until the video is interacted with.
 - Media Components: [video](https://abridge.pages.dev/overview-rich-content/#video), [img](https://abridge.pages.dev/overview-images/#img-component), [imgswap](https://abridge.pages.dev/overview-images/#imgswap-component), [image](https://abridge.pages.dev/overview-rich-content/#image), [gif](https://abridge.pages.dev/overview-rich-content/#gif), [audio](https://abridge.pages.dev/overview-rich-content/#audio).
 - Other Components: [showdata](https://abridge.pages.dev/overview-showdata/), [katex](https://abridge.pages.dev/overview-math/#usage-1).
 
