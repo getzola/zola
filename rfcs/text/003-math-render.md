@@ -52,8 +52,7 @@ which is an abomination.
 (2) This pushes the burden of rendering the math onto the client;
 for example, they would need to have JavaScript enabled.
 Since Zola is for mostly static sites,
-it makes sense we might want Zola to handle the compilation at compile time
-(say, via MathML).
+it makes sense we might want Zola to handle the compilation at compile time.
 Then the author can be assured the math will render correctly and uniformly
 for viewers of the website.
 
@@ -67,7 +66,7 @@ people who write math in Markdown are often used to this anyway.
 ## Guide-level explanation
 
 Besides the default `"none"`, we support two main options,
-`"passthrough"` and `"mathml"`.
+`"passthrough"` and `"katex"`.
 The option `"passthrough"` does browser-only rendering:
 this is [#2708](https://github.com/getzola/zola/pull/2708):
 all we do is turn on `Options::ENABLE_MATH`
@@ -80,15 +79,15 @@ Math rendering can be enabled and configured in your `config.toml`:
 
 ```toml
 [markdown.math]
-# Enable math rendering - options: "none" (default), "passthrough", "mathml"
-engine = "mathml"
+# Enable math rendering - options: "none" (default), "passthrough", "katex"
+engine = "katex"
 ```
 
 In addition, we allow the option to be overriden per page
 
 ```toml
 # optional, per page. default: unset, which uses the site's markdown.math.engine
-math = "mathml" # or "none", "passthrough"
+math = "katex" # or "none", "passthrough"
 ```
 
 ### Writing Math Expressions
@@ -109,9 +108,9 @@ $$
 
 ### Rendering Options
 
-#### MathML
+#### KaTeX
 
-Via [math-core](https://crates.io/crates/math-core) crate, at compile time.
+Via <https://github.com/katex-rs/katex-rs>
 
 #### Passthrough (browser-only)
 
@@ -154,9 +153,9 @@ The first step is to add `Options::ENABLE_MATH`
 to make sure the Markdown rendering preserves the math elements as-is.
 For `passthrough`, that's all that needs to be done.
 
-For `mathml`, the suggestion was to use <https://crates.io/crates/math-core>
-in order to do the compilation at compile time,
-without having to muck around with a JavaScript interpreter.
+For `katex`, the rendering is instead done with
+<https://github.com/katex-rs/katex-rs>.
+(This avoids mucking around with a JavaScript interpreter.)
 
 The [Prior Art][prior-art] section actually has a lot of fairly complete
 examples that already implement all of this and more than that.
@@ -165,16 +164,15 @@ examples that already implement all of this and more than that.
 
 [drawbacks]: #drawbacks
 
-- One additional dependency `math-core`.
+- One additional dependency `katex-rs`.
 - Users might have to escape some dollar signs.
 
 ## Rationale and alternatives
 
 [rationale-and-alternatives]: #rationale-and-alternatives
 
-An alternative to `math-core` is
-<https://github.com/katex-rs/katex-rs>
-(this in fact has more daily downloads than math-core).
+An alternative to `katex-rs` is `math-core`.
+See PR #3326 for some lively discussion on the two.
 
 ## Prior art
 
@@ -197,9 +195,6 @@ An alternative to `math-core` is
 - Would it be prudent to get the `passthrough` option out the door quickly first
   before working on the server-side compiled version?
 
-- Do we have interest in also adding KaTeX as an option?
-  This would presumably be with the `katex-rs` crate.
-
 - Should we support some options to allow configuration?
   @aterenin wrote the following:
 
@@ -208,16 +203,24 @@ An alternative to `math-core` is
   > options to be exposed in some manner, since users may want custom macros,
   > configuration for equation numbering, and other advanced options.
 
-  The [example configuration file from math-core](https://github.com/tmke8/math-core)
-  is currently in TOML, so we could consider appending it to `zola.toml`
-  and reading those options in.
-  (Although it may not [stay that way](https://github.com/tmke8/math-core/issues/772).)
-  This would for example allow the use of custom macros
-  like `bb = '\mathbb{#1}'`.
+  `katex-rs` has some settings suport
+  but I haven't dug into what would be needed to make that happen.
 
 ## Future possibilities
 
 [future-possibilities]: #future-possibilities
+
+### math-core
+
+In addition to KaTeX,
+support mathml via [math-core](https://crates.io/crates/math-core) crate.
+
+The [example configuration file from math-core](https://github.com/tmke8/math-core)
+is currently in TOML, so we could consider appending it to `zola.toml`
+and reading those options in.
+(Although it may not [stay that way](https://github.com/tmke8/math-core/issues/772).)
+This would for example allow the use of custom macros
+like `bb = '\mathbb{#1}'`.
 
 ### Typst
 
