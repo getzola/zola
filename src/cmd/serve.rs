@@ -22,7 +22,6 @@
 // WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 use std::cell::Cell;
-use std::ffi::OsStr;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpListener};
 use std::path::{MAIN_SEPARATOR, Path, PathBuf};
 use std::sync::mpsc::channel;
@@ -57,7 +56,7 @@ use site::sass::compile_sass;
 use site::{BuildMode, SITE_CONTENT, Site};
 use utils::fs::{clean_site_output_folder, copy_file, create_directory};
 
-use crate::fs_utils::{ChangeKind, SimpleFileSystemEventKind, filter_events};
+use crate::fs_utils::{ChangeKind, filter_events};
 use crate::messages;
 
 #[derive(Debug, PartialEq)]
@@ -69,9 +68,6 @@ enum WatchMode {
 
 const METHOD_NOT_ALLOWED_TEXT: &[u8] = b"Method Not Allowed";
 const NOT_FOUND_TEXT: &[u8] = b"Not Found";
-
-// Templates used while rendering Markdown: reloading the registry isn't enough. See #2940.
-// const ALWAYS_FULL_REBUILD: &[&str] = &["anchor-link.html"];
 
 // This is dist/livereload.min.js from the LiveReload.js v3.2.4 release
 const LIVE_RELOAD: &str = include_str!("livereload.js");
@@ -271,6 +267,8 @@ async fn serve_livereload_js() -> impl IntoResponse {
         .expect("Could not build livereload.js response")
 }
 
+const ERROR_OVERLAY_TPL: &str = r#"<div style="all:revert;position:fixed;display:flex;align-items:center;justify-content:center;background-color:rgb(0,0,0,0.5);top:0;right:0;bottom:0;left:0;"><div style="background-color:white;padding:0.5rem;border-radius:0.375rem;filter:drop-shadow(0,25px,25px,rgb(0,0,0/0.15));overflow-x:auto;"><p style="font-weight:700;color:black;font-size:1.25rem;margin:0;margin-bottom:0.5rem;">Zola Build Error:</p><pre style="padding:0.5rem;margin:0;border-radius:0.375rem;background-color:#363636;color:#CE4A2F;font-weight:700;">{{ error }}</pre></div></div>"#;
+
 /// Inserts build error message boxes into HTML responses when needed.
 /// Used as axum middleware via `map_response`.
 async fn error_injection_middleware(response: Response) -> Response {
@@ -318,9 +316,15 @@ async fn error_injection_middleware(response: Response) -> Response {
             cause = e.source();
         }
 
-        let html_error = format!(
-            r#"<div style="all:revert;position:fixed;display:flex;align-items:center;justify-content:center;background-color:rgb(0,0,0,0.5);top:0;right:0;bottom:0;left:0;"><div style="background-color:white;padding:0.5rem;border-radius:0.375rem;filter:drop-shadow(0,25px,25px,rgb(0,0,0/0.15));overflow-x:auto;"><p style="font-weight:700;color:black;font-size:1.25rem;margin:0;margin-bottom:0.5rem;">Zola Build Error:</p><pre style="padding:0.5rem;margin:0;border-radius:0.375rem;background-color:#363636;color:#CE4A2F;font-weight:700;">{error_str}</pre></div></div>"#
-        );
+        let mut context = tera::Context::new();
+        context.insert("error", &error_str);
+        let html_error = match tera::Tera::one_off(ERROR_OVERLAY_TPL, &context, true) {
+            Ok(s) => s,
+            Err(e) => {
+                log::error!("Failed to render build error overlay: {e}");
+                return Response::from_parts(parts, Body::from(bytes));
+            }
+        };
 
         if is_html {
             // Inject error dialog into existing HTML response
@@ -532,7 +536,6 @@ pub fn serve(
     open: bool,
     include_drafts: bool,
     store_html: bool,
-    fast_rebuild: bool,
     no_port_append: bool,
     utc_offset: UtcOffset,
     extra_watch_paths: Vec<String>,
@@ -706,14 +709,6 @@ pub fn serve(
         );
     };
 
-    let reload_templates = |site: &mut Site| {
-        rebuild_done_handling(
-            &broadcaster,
-            site.reload_templates(),
-            &site.templates_path.to_string_lossy(),
-        );
-    };
-
     let copy_static = |site: &Site, path: &Path, partial_path: &Path| {
         // Do nothing if the file/dir is on the ignore list
         if let Some(gs) = &site.config.ignored_static_globset
@@ -793,135 +788,44 @@ pub fn serve(
                 }
                 let format = format_description!("[year]-[month]-[day] [hour]:[minute]:[second]");
 
-                for (change_kind, change_group) in changes.iter() {
-                    let current_time =
-                        OffsetDateTime::now_utc().to_offset(utc_offset).format(&format);
-                    if let Ok(time_str) = current_time {
-                        log::info!("Change detected @ {time_str}");
-                    } else {
-                        // if formatting fails for some reason
-                        log::info!("Change detected");
-                    };
+                let current_time = OffsetDateTime::now_utc().to_offset(utc_offset).format(&format);
+                if let Ok(time_str) = current_time {
+                    log::info!("Change detected @ {time_str}");
+                } else {
+                    // if formatting fails for some reason
+                    log::info!("Change detected");
+                };
 
-                    let start = Instant::now();
-                    match change_kind {
-                        ChangeKind::Content => {
-                            for (_, full_path, event_kind) in change_group.iter() {
-                                log::info!("-> Content changed {}", full_path.display());
+                // Any content outside of static/sass will need a full rebuild
+                let needs_rebuild = changes
+                    .keys()
+                    .any(|k| !matches!(k, ChangeKind::StaticFiles | ChangeKind::Sass));
 
-                                let can_do_fast_reload =
-                                    *event_kind != SimpleFileSystemEventKind::Remove;
-
-                                if fast_rebuild {
-                                    if can_do_fast_reload {
-                                        let filename = full_path
-                                            .file_name()
-                                            .unwrap_or_else(|| OsStr::new(""))
-                                            .to_string_lossy();
-                                        let res = if filename == "_index.md" {
-                                            site.add_and_render_section(full_path)
-                                        } else if filename.ends_with(".md") {
-                                            site.add_and_render_page(full_path)
-                                        } else {
-                                            // an asset changed? a folder renamed?
-                                            // should we make it smarter so it doesn't reload the whole site?
-                                            Err(anyhow!("dummy"))
-                                        };
-
-                                        if res.is_err() {
-                                            if let Some(s) = recreate_site() {
-                                                site = s;
-                                            }
-                                        } else {
-                                            rebuild_done_handling(
-                                                &broadcaster,
-                                                res,
-                                                &full_path.to_string_lossy(),
-                                            );
-                                        }
-                                    } else {
-                                        // Should we be smarter than that? Is it worth it?
-                                        if let Some(s) = recreate_site() {
-                                            site = s;
-                                        }
-                                    }
-                                } else if let Some(s) = recreate_site() {
-                                    site = s;
-                                }
-                            }
+                let start = Instant::now();
+                if needs_rebuild {
+                    for (change_kind, change_group) in changes.iter() {
+                        let paths = change_group
+                            .iter()
+                            .map(|(_, p)| p.display().to_string())
+                            .collect::<Vec<String>>()
+                            .join(", ");
+                        log::info!("-> {change_kind} changed: {paths}");
+                    }
+                    if let Some(s) = recreate_site() {
+                        site = s;
+                    }
+                } else {
+                    if let Some(change_group) = changes.get(&ChangeKind::StaticFiles) {
+                        for (partial_path, full_path) in change_group.iter() {
+                            copy_static(&site, full_path, partial_path);
                         }
-                        ChangeKind::Templates => {
-                            let full_paths: Vec<&PathBuf> =
-                                change_group.iter().map(|(_, p, _)| p).collect();
-                            let combined_paths = full_paths
-                                .iter()
-                                .map(|p| p.display().to_string())
-                                .collect::<Vec<String>>()
-                                .join(", ");
-                            log::info!("-> Template file(s) changed {combined_paths}");
-
-                            // let needs_full_rebuild = full_paths.iter().any(|p| {
-                            //     p.file_name()
-                            //         .and_then(|n| n.to_str())
-                            //         .is_some_and(|n| ALWAYS_FULL_REBUILD.contains(&n))
-                            // });
-                            // Temporary fix for https://github.com/getzola/zola/issues/3246
-                            let needs_full_rebuild = true;
-                            if needs_full_rebuild {
-                                log::info!("Rebuilding the site");
-                                if let Some(s) = recreate_site() {
-                                    site = s;
-                                }
-                            } else {
-                                log::info!("Reloading only template");
-                                reload_templates(&mut site)
-                            }
-                        }
-                        ChangeKind::StaticFiles => {
-                            for (partial_path, full_path, _) in change_group.iter() {
-                                copy_static(&site, full_path, partial_path);
-                            }
-                        }
-                        ChangeKind::Sass => {
-                            let full_paths = change_group.iter().map(|(_, p, _)| p).collect();
-                            reload_sass(&site, &full_paths);
-                        }
-                        ChangeKind::Themes => {
-                            // No need to iterate over change group since we're rebuilding the site.
-                            log::info!("-> Themes changed.");
-
-                            if let Some(s) = recreate_site() {
-                                site = s;
-                            }
-                        }
-                        ChangeKind::Config => {
-                            // No need to iterate over change group since we're rebuilding the site.
-                            log::info!(
-                                "-> Config changed. The browser needs to be refreshed to make the changes visible.",
-                            );
-
-                            if let Some(s) = recreate_site() {
-                                site = s;
-                            }
-                        }
-                        ChangeKind::ExtraPath => {
-                            let full_paths: Vec<&PathBuf> =
-                                change_group.iter().map(|(_, p, _)| p).collect();
-                            let combined_paths = full_paths
-                                .iter()
-                                .map(|p| p.display().to_string())
-                                .collect::<Vec<String>>()
-                                .join(", ");
-                            log::info!("-> {combined_paths} changed. Recreating whole site.");
-
-                            // We can't know exactly what to update when a user provides the path.
-                            if let Some(s) = recreate_site() {
-                                site = s;
-                            }
-                        }
-                    };
-                    messages::report_elapsed_time(start);
+                    }
+                    if let Some(change_group) = changes.get(&ChangeKind::Sass) {
+                        let full_paths = change_group.iter().map(|(_, p)| p).collect();
+                        reload_sass(&site, &full_paths);
+                    }
                 }
+                messages::report_elapsed_time(start);
             }
             Ok(Err(e)) => log::error!("File system event errors: {e:?}"),
             Err(e) => log::error!("File system event receiver errors: {e:?}"),
