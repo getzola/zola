@@ -1,30 +1,39 @@
 name: zola 
-version: 0.22.1
+adopt-info: zola  # version is read from Cargo.toml in the zola part below
 title: Zola
 summary: A fast static site generator in a single binary with everything built-in.
 description: |
   A fast static site generator in a single binary with everything built-in.
 website: https://www.getzola.org
 
-base: core22
+base: core26
 grade: stable  # must be 'stable' to release into candidate/stable channels
 confinement: strict  # use 'strict' once you have the right plugs and slots
+
+platforms:
+  amd64:
+  arm64:
 
 parts:
   zola:
     plugin: rust
     rust-channel: stable
-    source: https://github.com/getzola/zola.git
-    source-tag: v0.22.1
+    source: .
+    override-pull: |
+      craftctl default
+      craftctl set version="$(grep -m1 '^version = ' Cargo.toml | cut -d'"' -f2)"
+    override-build: |
+      craftctl default
+      $CRAFT_PART_INSTALL/bin/zola completion bash > $CRAFT_PART_INSTALL/zola-completion
     build-packages:
       - build-essential
       - cmake
       - pkg-config
-      - libssl-dev
 
 apps:
   zola:
     command: bin/zola
+    completer: zola-completion
     plugs:
       - home
       - network
