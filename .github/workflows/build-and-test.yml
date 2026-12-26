@@ -42,6 +42,26 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
+      - name: Install NASM
+        if: ${{ !startsWith(matrix.os, 'windows') }}
+        uses: ilammy/setup-nasm@v1
+
+      - name: Prepare libdav1d (Unix)
+        if: ${{ !startsWith(matrix.os, 'windows') }}
+        run: |
+          python3 -m pip install ninja meson || python3 -m pip install --break-system-packages ninja meson
+          echo SYSTEM_DEPS_DAV1D_BUILD_INTERNAL=auto >> "$GITHUB_ENV"
+          echo SYSTEM_DEPS_DAV1D_LINK=static >> "$GITHUB_ENV"
+
+      - name: Prepare libdav1d (Windows)
+        if: ${{ startsWith(matrix.os, 'windows') }}
+        run: |
+          choco install pkgconfiglite
+          vcpkg install dav1d
+          echo PKG_CONFIG_PATH=$VCPKG_INSTALLATION_ROOT\installed\x64-windows\lib\pkgconfig >> "$GITHUB_ENV"
+          echo SYSTEM_DEPS_DAV1D_LINK='' >> "$GITHUB_ENV"
+          echo SYSTEM_DEPS_DAV1D_BUILD_INTERNAL=never >> "$GITHUB_ENV"
+
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -51,7 +71,9 @@ jobs:
         run: cargo fmt --check
 
       - name: Cargo build (Rust TLS)
-        run: cargo build --all
+        run: |
+          echo $PKG_CONFIG_PATH
+          cargo build --all
 
       - name: Cargo test
         run: cargo test --all

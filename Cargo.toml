@@ -49,6 +49,7 @@ errors = { workspace = true }
 console = { workspace = true }
 utils = { workspace = true }
 # For feature forwarding
+image = { workspace = true }
 link_checker = { workspace = true }
 search = { workspace = true }
 templates = { workspace = true }
@@ -90,7 +91,7 @@ filetime = "0.2"
 gh-emoji = "1"
 globset = "0.4"
 sasso = { version = "0.21", default-features = false }
-image = { version = "0.25", default-features = true, features = ["avif"] }
+image = { version = "0.25", default-features = true, features = ["avif", "avif-native"] }
 fs-err = "3.2.2"
 lexical-sort = "0.3"
 log = "0.4"

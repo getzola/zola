@@ -48,6 +48,16 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
+      - name: Install NASM
+        uses: ilammy/setup-nasm@v1
+
+      - name: Install Meson
+        run: python3 -m pip install ninja meson || python3 -m pip install --break-system-packages ninja meson
+
+      - name: Install pkgconfig (Windows)
+        if: ${{ startsWith(matrix.os, 'windows') }}
+        run: choco install pkgconfiglite
+
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
         with:
