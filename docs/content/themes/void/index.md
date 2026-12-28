@@ -3,14 +3,14 @@
 title = "void"
 description = "A theme for notes, drawn with dots, dark or light with the system: series, tags, references and nearby notes, with no script file and no web font"
 template = "theme.html"
-date = 2026-12-08T16:30:53+09:00
+date = 2026-12-28T20:32:40+09:00
 
 [taxonomies]
 theme-tags = ['blog', 'minimal', 'dark', 'light', 'series', 'math', 'multilingual', 'search']
 
 [extra]
-created = 2026-12-08T16:30:53+09:00
-updated = 2026-12-08T16:30:53+09:00
+created = 2026-12-28T20:32:40+09:00
+updated = 2026-12-28T20:32:40+09:00
 repository = "https://github.com/1eedaegon/zola-theme-void.git"
 homepage = "https://github.com/1eedaegon/zola-theme-void"
 minimum_version = "0.23.0"
@@ -24,7 +24,7 @@ homepage = "https://github.com/1eedaegon"
 
 # void
 
-A Zola theme for notes. It has a dark and a light color scheme, series, tags, automatic references and related notes, search, and English and Korean interface text. Pages load no external script and no web font.
+A Zola theme for notes. It has a dark and a light color scheme, series, tags, automatic references and related notes, search, and English and Korean interface text. Pages load no external script, and no web font unless they hold KaTeX math.
 
 [Demo](https://1eedaegon.github.io/zola-theme-void/) · [Starter template](https://github.com/1eedaegon/zola-void-starter) · [Install](https://github.com/1eedaegon/zola-theme-void#install) · [Write a note](https://github.com/1eedaegon/zola-theme-void#write-a-note) · [Configure](https://github.com/1eedaegon/zola-theme-void#configure) · [Optional features](https://github.com/1eedaegon/zola-theme-void#optional-features) · [한국어](https://github.com/1eedaegon/zola-theme-void/blob/main/README.ko.md)
 
@@ -122,7 +122,7 @@ Notes of the same series are excluded because the series list already shows them
 
 ### Figures
 
-An image or a block of MathML alone in its paragraph is drawn on a dot grid.
+An image or a block of math alone in its paragraph is drawn on a dot grid. The theme styles the math that Zola, or a Zola fork, writes when the site is built: MathML (from math-core or typml) and KaTeX's HTML (from katex-rs). A page that holds some loads `math.css`, or KaTeX's stylesheet and fonts (KaTeX 0.19.1, woff2), and the other pages load neither.
 
 ```html
 <math display="block"><msup><mi>e</mi><mrow><mi>i</mi><mi>π</mi></mrow></msup><mo>+</mo><mn>1</mn><mo>=</mo><mn>0</mn></math>
@@ -146,6 +146,7 @@ Set these in the `[extra]` section of `config.toml`.
 | `search_page` | `""` | Path of the search page, such as `"search.md"`. If set, the homepage shows a search field that submits to it |
 | `home_limit` | `0` | Number of notes on the homepage. The rest are linked through the section page. `0` lists all |
 | `toc` | `false` | `true` adds a table of contents to every note |
+| `social` | `[]` | Small icons after the feed link in the footer: `{ name, url, icon }`. `icon` is `github`, `x`, `mastodon`, `bluesky`, `youtube`, `instagram`, `threads` or `mail`; anything else shows a link icon. The links carry `rel="me"` |
 
 Colors for both schemes, the column width and the dot patterns are custom properties at the top of [`static/void.css`](https://github.com/1eedaegon/zola-theme-void/blob/main/static/void.css). To change them, copy the file to `static/void.css` in your site.
 
@@ -227,7 +228,7 @@ Not tested: other browsers, phones, screen readers.
 
 Known limits:
 
-- Math is MathML rendered by the browser with the system math font, so its appearance varies by device.
+- MathML is drawn by the browser with the system math font, so its appearance varies by device. KaTeX's HTML looks the same everywhere, at the cost of its fonts.
 - Zola 0.23.6 does not convert LaTeX or Typst to MathML. Write MathML or generate it with another tool, as the [math note of the demo](https://1eedaegon.github.io/zola-theme-void/posts/math/) does.
 - Typst code blocks are highlighted differently by the two Zola versions. The demo leaves its one Typst block unhighlighted.
 

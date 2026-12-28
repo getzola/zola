@@ -3,14 +3,14 @@
 title = "Linkita"
 description = "A clean and elegant blog theme for Zola. Linkita is based on Kita and Hugo-Paper and is multilingual and SEO friendly."
 template = "theme.html"
-date = 2026-12-06T19:33:43+02:00
+date = 2026-12-16T01:31:22+02:00
 
 [taxonomies]
 theme-tags = ['Blog', 'Multilingual', 'Responsive', 'SEO', 'Search']
 
 [extra]
-created = 2026-12-06T19:33:43+02:00
-updated = 2026-12-06T19:33:43+02:00
+created = 2026-12-16T01:31:22+02:00
+updated = 2026-12-16T01:31:22+02:00
 repository = "https://github.com/salif/linkita.git"
 homepage = "https://github.com/salif/linkita"
 minimum_version = "0.23.6"
@@ -691,5 +691,10 @@ A live preview is available in the following languages:
 - [Rratic's blog](https://github.com/Rratic/rratic.github.io)
 
 If your blog is using Linkita and is open source, feel free to create a pull request to add it to this list.
+
+## AI Disclosure
+
+AI tools are used to translate the content into various languages in the `demo` branch and
+very rarely for template logic in the `main` branch.
 
         

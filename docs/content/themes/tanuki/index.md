@@ -3,14 +3,14 @@
 title = "tanuki"
 description = "A whimsical, Nintendo-inspired Zola theme with Catppuccin colors, Geist typography, and Lucide icons. Supports documentation (with versioning), e-books, blog/landing pages, and product landing pages. Named after the playful Japanese raccoon dog (タヌキ)."
 template = "theme.html"
-date = 2026-11-29T09:38:17+01:00
+date = 2026-12-25T00:28:59+09:00
 
 [taxonomies]
 theme-tags = []
 
 [extra]
-created = 2026-11-29T09:38:17+01:00
-updated = 2026-11-29T09:38:17+01:00
+created = 2026-12-25T00:28:59+09:00
+updated = 2026-12-25T00:28:59+09:00
 repository = "https://github.com/raskell-io/tanuki"
 homepage = "https://github.com/raskell-io/tanuki"
 minimum_version = "0.23.0"
@@ -24,11 +24,11 @@ homepage = "https://raskell.io"
 
 <div align="center">
 
-<h1 align="center">
-  <img src="static/img/tanuki-icon.png" alt="tanuki mascot" width="96" />
-  <br>
-  Tanuki
-</h1>
+<p align="center">
+  <a href="https://tanuki.raskell.io">
+    <img src=".github/assets/banner.png" alt="Tanuki, a Zola theme: One theme for docs, books and blogs." width="100%">
+  </a>
+</p>
 
 <p align="center">
   <em>An opinionated Zola theme for documentation, books, and blogs.</em><br>
