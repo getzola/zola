@@ -214,9 +214,7 @@ impl Page {
             let parent_dir = path.parent().unwrap();
             page.assets = find_related_assets(parent_dir, config, page.is_page());
             page.serialized_assets = page.serialize_assets(base_path);
-            if page.file.colocated_path.is_some()
-                && !page.assets.is_empty()
-            {
+            if page.file.colocated_path.is_some() && !page.assets.is_empty() {
                 // The asset map is keyed by content-relative paths (used to
                 // resolve `@/` links), so derive it from `relative` rather
                 // than `colocated_path`, which now follows the final URL.
@@ -228,11 +226,7 @@ impl Page {
                     &page.assets,
                     page.file.path.parent().unwrap(),
                     content_dir,
-                    &format!(
-                        "{}{}index.md",
-                        content_dir,
-                        if page.is_section() { "_" } else { "" }
-                    ),
+                    &format!("{}{}index.md", content_dir, if page.is_section() { "_" } else { "" }),
                 );
             }
         }
