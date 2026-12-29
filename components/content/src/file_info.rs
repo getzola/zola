@@ -45,7 +45,10 @@ pub struct FileInfo {
     pub name: String,
     /// The .md path, starting from the content directory, with `/` slashes
     pub relative: String,
-    /// The path from the content directory to the colocated directory. Ends with a `/` when set.
+    /// The directory the colocated assets are served from, relative to the site root.
+    /// Ends with a `/` when set. Initially the path from the content directory to the
+    /// colocated directory; `Page::parse` updates it to follow the final URL path, so a
+    /// custom `path` (or `slug`) is reflected.
     /// Only filled if it is a colocated directory, None otherwise.
     pub colocated_path: Option<String>,
     /// Path of the directory containing the .md file
