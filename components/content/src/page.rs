@@ -188,6 +188,13 @@ impl Page {
             .map(|p| p.to_string())
             .filter(|p| !p.is_empty())
             .collect::<Vec<_>>();
+        // `colocated_path` is exposed to templates as the directory the
+        // colocated assets are served from, so it must follow the final URL
+        // path (including a custom `path` or `slug`) rather than the
+        // content-relative directory it is initialised with in `FileInfo`.
+        if page.file.colocated_path.is_some() {
+            page.file.colocated_path = Some(page.path.trim_start_matches('/').to_string());
+        }
         page.permalink = config.make_permalink(&page.path);
 
         Ok(page)
@@ -207,16 +214,23 @@ impl Page {
             let parent_dir = path.parent().unwrap();
             page.assets = find_related_assets(parent_dir, config, page.is_page());
             page.serialized_assets = page.serialize_assets(base_path);
-            if let Some(colocated_path) = page.file.colocated_path.as_ref()
+            if page.file.colocated_path.is_some()
                 && !page.assets.is_empty()
             {
+                // The asset map is keyed by content-relative paths (used to
+                // resolve `@/` links), so derive it from `relative` rather
+                // than `colocated_path`, which now follows the final URL.
+                let content_dir = match page.file.relative.rfind('/') {
+                    Some(idx) => &page.file.relative[..=idx],
+                    None => "",
+                };
                 page.colocated_assets = get_colocated_assets(
                     &page.assets,
                     page.file.path.parent().unwrap(),
-                    colocated_path,
+                    content_dir,
                     &format!(
                         "{}{}index.md",
-                        colocated_path,
+                        content_dir,
                         if page.is_section() { "_" } else { "" }
                     ),
                 );
@@ -954,6 +968,45 @@ Bonjour le monde"#
         let section = res.unwrap();
         assert_eq!(section.lang, "fr".to_string());
         assert_eq!(section.permalink, "http://a-website.com/fr/subcontent/");
+    }
+
+    #[test]
+    fn colocated_path_follows_path_override() {
+        let content = "+++\npath = 'wtf-8'\n+++\nHello world";
+        let config = Config::default();
+        let res = Page::parse(
+            Path::new("content/posts/with-assets/index.md"),
+            content,
+            &config,
+            &PathBuf::new(),
+        );
+        assert!(res.is_ok());
+        let page = res.unwrap();
+        assert_eq!(page.path, "/wtf-8/");
+        assert_eq!(page.file.colocated_path, Some("wtf-8/".to_string()));
+    }
+
+    #[test]
+    fn colocated_assets_stay_keyed_by_content_relative_path() {
+        let tmp_dir = tempdir().expect("create temp dir");
+        let path = tmp_dir.path();
+        fs::create_dir(&path.join("content")).expect("create content temp dir");
+        fs::create_dir(&path.join("content").join("posts")).expect("create posts temp dir");
+        let nested_path = path.join("content").join("posts").join("with-assets");
+        fs::create_dir(&nested_path).expect("create nested temp dir");
+        let mut f = fs::File::create(nested_path.join("index.md")).unwrap();
+        f.write_all(b"+++\npath = 'wtf-8'\n+++\n").unwrap();
+        fs::File::create(nested_path.join("graph.jpg")).unwrap();
+
+        let res = Page::from_file(nested_path.join("index.md").as_path(), &Config::default(), path);
+        assert!(res.is_ok());
+        let page = res.unwrap();
+        assert_eq!(page.file.colocated_path, Some("wtf-8/".to_string()));
+        assert_eq!(
+            page.colocated_assets["posts/with-assets/graph.jpg"],
+            ("posts/with-assets/index.md".to_string(), "graph.jpg".to_string())
+        );
+        assert!(!page.colocated_assets.contains_key("wtf-8/graph.jpg"));
     }
 
     #[test]
