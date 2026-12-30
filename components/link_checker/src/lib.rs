@@ -2,14 +2,15 @@ use std::collections::HashMap;
 use std::result;
 use std::sync::{Arc, RwLock};
 
+use reqwest::StatusCode;
 use reqwest::header::{ACCEPT, HeaderMap};
-use reqwest::{StatusCode, blocking::Client};
 use std::sync::LazyLock;
 
 use config::LinkChecker;
 use errors::anyhow;
 
 use utils::anchors::has_anchor_id;
+use utils::http_client;
 
 pub type Result = result::Result<StatusCode, String>;
 
@@ -30,13 +31,6 @@ pub fn message(res: &Result) -> String {
 // Keep history of link checks so a rebuild doesn't have to check again
 static LINKS: LazyLock<Arc<RwLock<HashMap<String, Result>>>> =
     LazyLock::new(|| Arc::new(RwLock::new(HashMap::new())));
-// Make sure to create only a single Client so that we can reuse the connections
-static CLIENT: LazyLock<Client> = LazyLock::new(|| {
-    Client::builder()
-        .user_agent(concat!(env!("CARGO_PKG_NAME"), "/", env!("CARGO_PKG_VERSION")))
-        .build()
-        .expect("reqwest client build")
-});
 
 pub fn check_url(url: &str, config: &LinkChecker) -> Result {
     {
@@ -45,6 +39,9 @@ pub fn check_url(url: &str, config: &LinkChecker) -> Result {
             return res.clone();
         }
     }
+
+    // Not cached in LINKS: this is not specific to that URL
+    let client = http_client().map_err(|e| e.to_string())?;
 
     let mut headers = HeaderMap::new();
     headers.insert(ACCEPT, "text/html".parse().unwrap());
@@ -55,7 +52,7 @@ pub fn check_url(url: &str, config: &LinkChecker) -> Result {
     let check_anchor = !config.skip_anchor_prefixes.iter().any(|prefix| url.starts_with(prefix));
 
     // Need to actually do the link checking
-    let res = match CLIENT.get(url).headers(headers).send() {
+    let res = match client.get(url).headers(headers).send() {
         Ok(ref mut response) if check_anchor && has_anchor(url) => {
             let body = {
                 let mut buf: Vec<u8> = vec![];
@@ -185,7 +182,7 @@ mod tests {
     #[test]
     fn set_default_user_agent() {
         let mut server = mockito::Server::new();
-        let user_agent = concat!(env!("CARGO_PKG_NAME"), "/", env!("CARGO_PKG_VERSION"));
+        let user_agent = concat!("zola/", env!("CARGO_PKG_VERSION"));
         let _m1 = server
             .mock("GET", "/C4Szbfnvj6M0LoPk")
             .match_header("User-Agent", user_agent)

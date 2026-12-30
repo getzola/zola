@@ -6111,6 +6111,7 @@ dependencies = [
  "globset",
  "percent-encoding",
  "regex",
+ "reqwest",
  "serde",
  "slug",
  "tempfile",

@@ -15,6 +15,7 @@ regex = { workspace = true }
 slug = { workspace = true }
 tera = { workspace = true }
 walkdir = { workspace = true }
+reqwest = { workspace = true }
 
 errors = { workspace = true }
 
