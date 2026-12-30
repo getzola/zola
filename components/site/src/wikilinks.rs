@@ -5,15 +5,13 @@ use markdown::WikilinkResolver;
 /// We take all pages/sections that will be rendered and build a resolver from those
 pub fn build_wikilinks(library: &Library) -> WikilinkResolver {
     let mut resolver = WikilinkResolver::default();
-    let mut asset_owners = AHashSet::new();
+    let mut assets = AHashSet::new();
     for p in library.pages.values().filter(|x| x.meta.render) {
         resolver.add(&p.file.relative, &p.meta.aliases);
-        asset_owners.insert(p.file.relative.as_str());
+        assets.extend(p.colocated_assets.keys().map(String::as_str));
     }
-    for (path, (owner, _)) in &library.colocated_assets {
-        if asset_owners.contains(owner.as_str()) {
-            resolver.add_asset(path);
-        }
+    for path in assets {
+        resolver.add_asset(path);
     }
     resolver
 }
@@ -36,23 +34,40 @@ mod tests {
         page
     }
 
+    fn with_asset(mut page: Page, path: &str, owner: &str) -> Page {
+        let rel = path.rsplit_once('/').unwrap().1;
+        page.colocated_assets.insert(path.to_string(), (owner.to_string(), rel.to_string()));
+        page
+    }
+
     #[test]
     fn includes_aliases_and_render_disabled_content() {
         let config = Config::default_for_test();
         let mut library = Library::new(&config);
         library.insert(page("guides/quickstart.md", &["/start/"], true));
-        library.insert(page("notes/private.md", &["/private-note/"], false));
-        let section = page("docs/_index.md", &["/documentation/"], true);
+        library.insert(with_asset(
+            page("notes/private/index.md", &["/private-note/"], false),
+            "notes/private/private.pdf",
+            "notes/private/index.md",
+        ));
+        let section = with_asset(
+            page("docs/_index.md", &["/documentation/"], true),
+            "docs/source.pdf",
+            "docs/_index.md",
+        );
         assert!(section.is_section());
         library.insert(section);
-        library.colocated_assets.insert(
-            "docs/source.pdf".to_string(),
-            ("docs/_index.md".to_string(), "source.pdf".to_string()),
-        );
-        library.colocated_assets.insert(
-            "notes/private.pdf".to_string(),
-            ("notes/private.md".to_string(), "private.pdf".to_string()),
-        );
+        // Only the translation renders
+        library.insert(with_asset(
+            page("trip/index.md", &[], false),
+            "trip/photo.jpg",
+            "trip/index.md",
+        ));
+        library.insert(with_asset(
+            page("trip/index.fr.md", &[], true),
+            "trip/photo.jpg",
+            "trip/index.md",
+        ));
 
         let resolver = build_wikilinks(&library);
         assert_eq!(
@@ -74,5 +89,9 @@ mod tests {
             Ok(&WikilinkTarget::Asset("docs/source.pdf".to_string()))
         );
         assert_eq!(resolver.resolve("private.pdf"), Err(WikilinkError::Missing));
+        assert_eq!(
+            resolver.resolve("photo.jpg"),
+            Ok(&WikilinkTarget::Asset("trip/photo.jpg".to_string()))
+        );
     }
 }
