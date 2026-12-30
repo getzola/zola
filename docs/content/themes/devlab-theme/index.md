@@ -1,16 +1,16 @@
 
 +++
 title = "devlab-theme"
-description = "A composable Zola theme for product sites, blogs, documentation and books."
+description = "A Zola theme for project sites, versioned manuals, blogs and books."
 template = "theme.html"
-date = 2026-11-29T16:40:22+05:00
+date = 2026-12-27T10:08:36+05:00
 
 [taxonomies]
 theme-tags = ['documentation', 'blog', 'book', 'product', 'responsive', 'search', 'dark-mode']
 
 [extra]
-created = 2026-11-29T16:40:22+05:00
-updated = 2026-11-29T16:40:22+05:00
+created = 2026-12-27T10:08:36+05:00
+updated = 2026-12-27T10:08:36+05:00
 repository = "https://codeberg.org/ripetitor/devlab-theme.git"
 homepage = "https://codeberg.org/RiPetitor/devlab-theme"
 minimum_version = "0.23.6"
@@ -24,14 +24,13 @@ homepage = "https://codeberg.org/RiPetitor"
 
 [![Please don't upload to GitHub](https://nogithub.codeberg.page/badge.svg)](https://nogithub.codeberg.page)
 
-# DevLab Theme
+# DevLab Theme 2.0
 
-DevLab is a Zola theme for project sites, blogs, manuals and books. Write your
-pages in Markdown and use Tera 2 components when you need a callout, tabs or a
-diagram. Zola is a static site generator written in Rust. To build a DevLab
-site, all you need is **Zola 0.23.6 or newer**.
+Build a project website, manual or blog with **Zola 0.23.6 or later**.
+DevLab includes a starter, versioned manuals, local search and diagrams
+with zoom controls. The site builds with Zola alone.
 
-[Live demo](https://ripetitor.codeberg.page/devlab-theme/) · [Documentation](https://ripetitor.codeberg.page/devlab-theme/docs/) · [Release notes](https://ripetitor.codeberg.page/devlab-theme/blog/)
+[Live demo](https://ripetitor.codeberg.page/devlab-theme/) · [Documentation](https://ripetitor.codeberg.page/devlab-theme/docs/) · [Release notes](https://ripetitor.codeberg.page/devlab-theme/blog/devlab-theme-v2-0/)
 
 ![DevLab documentation with a section sidebar and an on-page table of contents](screenshot.png)
 
@@ -43,7 +42,7 @@ before changing any files.
 1. Install Zola and run `zola --version` in a terminal. [Zola installation guide](https://www.getzola.org/documentation/getting-started/installation/)
 2. Download and extract DevLab. Copy `zola.toml` and `content/` from `starter/`
    into a new folder called `my-site`. If you use Git, also copy `.gitignore`,
-   which may be hidden. [Download DevLab v1.4 (ZIP)](https://codeberg.org/RiPetitor/devlab-theme/archive/v1.4.zip)
+   which may be hidden. [Download DevLab v2.0 (ZIP)](https://codeberg.org/RiPetitor/devlab-theme/archive/v2.0.zip)
 3. Create `my-site/themes/` and move the extracted theme folder into it. Name
    that folder `devlab-theme`. Check that `my-site/themes/devlab-theme/theme.toml`
    exists.
@@ -54,6 +53,10 @@ The [Quick start](https://ripetitor.codeberg.page/devlab-theme/docs/getting-star
 shows the folder layout and walks through adding an About page and a menu link.
 If you already have a Zola site or want to install DevLab as a Git submodule, see
 [Install and update](https://ripetitor.codeberg.page/devlab-theme/docs/getting-started/installation/).
+
+[Build a project site](https://ripetitor.codeberg.page/devlab-theme/docs/getting-started/project-site/)
+takes the starter through a complete example. It includes the site configuration,
+homepage, manual, search and a downloadable checklist.
 
 ## Add to your site
 

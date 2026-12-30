@@ -3,14 +3,14 @@
 title = "avel"
 description = "An ultra-lightweight, no-JS Zola blog theme inspired by Hiroshi Abe's famously lightweight official homepage."
 template = "theme.html"
-date = 2026-12-02T13:51:55+09:00
+date = 2026-12-28T18:05:20+09:00
 
 [taxonomies]
 theme-tags = ['blog', 'minimal', 'no-js']
 
 [extra]
-created = 2026-12-02T13:51:55+09:00
-updated = 2026-12-02T13:51:55+09:00
+created = 2026-12-28T18:05:20+09:00
+updated = 2026-12-28T18:05:20+09:00
 repository = "https://github.com/kako-jun/avel.git"
 homepage = "https://github.com/kako-jun/avel"
 minimum_version = "0.22.1"
@@ -119,6 +119,10 @@ All defaults recreate the Abe Hiroshi look. Uncomment any line to override it.
 # nostalgic_bbs_width = 760
 # nostalgic_bbs_label = "Comments"
 # nostalgic_bbs_hint = "Click to comment"
+
+# --- Sharing ---
+# share = false                   # share links (X / Hatena / LINE / Threads / Bluesky) under each post
+# share_x_hashtags = ["Zola"]     # optional hashtags for the X share link only, without "#"; omit for none
 
 # --- Footer ---
 # footer = "© Your Name"
