@@ -30,6 +30,9 @@ impl WikilinkTarget {
 /// 2. Each existing Zola alias, with surrounding slashes removed, such as `overview-old`.
 /// 3. The bare stem, such as `overview`, when it differs from the full source path.
 ///
+/// `blog/post/index.md` and `blog/_index.md` are also indexed by their folder path (`blog/post`,
+/// `blog`), and their bare stem is the folder name.
+///
 /// Assets are indexed by their exact content-root-relative path and bare filename. A short name
 /// that is identical to the full path is not indexed twice. Collisions are retained so resolution
 /// can suggest qualified keys instead of choosing one arbitrarily. Exact paths take precedence over
@@ -66,11 +69,18 @@ impl WikilinkResolver {
     fn insert(&mut self, target: WikilinkTarget, aliases: &[String]) {
         let index = self.targets.len();
         let id = target.identity();
-        self.paths.entry(id.to_string()).or_default().push(index);
+        let path = match target {
+            WikilinkTarget::Content(_) => {
+                id.strip_suffix("/index").or_else(|| id.strip_suffix("/_index")).unwrap_or(id)
+            }
+            WikilinkTarget::Asset(_) => id,
+        };
 
-        if let Some(name) = id.rsplit('/').next()
-            && name != id
-        {
+        self.paths.entry(id.to_string()).or_default().push(index);
+        if path != id {
+            self.paths.entry(path.to_string()).or_default().push(index);
+        }
+        if let Some((_, name)) = path.rsplit_once('/') {
             self.names.entry(name.to_string()).or_default().push(index);
         }
 
@@ -131,73 +141,68 @@ impl WikilinkResolver {
 mod tests {
     use super::*;
 
-    fn assert_content(resolver: &WikilinkResolver, target: &str, expected: &str) {
-        assert_eq!(resolver.resolve(target), Ok(&WikilinkTarget::Content(expected.to_string())));
+    type Expected = Result<WikilinkTarget, WikilinkError>;
+
+    fn content(path: &str) -> Expected {
+        Ok(WikilinkTarget::Content(path.to_string()))
     }
 
-    fn assert_asset(resolver: &WikilinkResolver, target: &str, expected: &str) {
-        assert_eq!(resolver.resolve(target), Ok(&WikilinkTarget::Asset(expected.to_string())));
+    fn asset(path: &str) -> Expected {
+        Ok(WikilinkTarget::Asset(path.to_string()))
+    }
+
+    fn ambiguous(candidates: &[&str]) -> Expected {
+        Err(WikilinkError::Ambiguous {
+            candidates: candidates.iter().map(|c| c.to_string()).collect(),
+        })
     }
 
     #[test]
-    fn resolves_paths_aliases_and_unique_names() {
-        let inputs = vec![
-            ("blog/overview.md", Vec::new()),
-            ("docs/overview.md", Vec::new()),
-            ("about.md", Vec::new()),
-            ("blog/_index.md", Vec::new()),
-            ("_index.md", Vec::new()),
-            ("guides/quickstart.md", vec!["/start/".to_string()]),
-            ("archive/manual.pdf.md", Vec::new()),
-        ];
+    fn resolves_wikilinks() {
         let mut resolver = WikilinkResolver::default();
-        for (a, b) in inputs {
-            resolver.add(a, &b);
+        for (path, aliases) in [
+            ("about.md", &[][..]),
+            ("_index.md", &[]),
+            ("blog/_index.md", &[]),
+            ("blog/overview.md", &[]),
+            ("docs/overview.md", &[]),
+            ("blog/my-post/index.md", &[]),
+            ("blog/other-post/index.md", &[]),
+            ("notes/clash.md", &[]),
+            ("notes/clash/index.md", &[]),
+            ("guides/quickstart.md", &["/start/".to_string()]),
+            ("archive/manual.pdf.md", &[]),
+        ] {
+            resolver.add(path, aliases);
         }
         resolver.add_asset("guides/source.pdf");
         resolver.add_asset("guides/manual.pdf");
 
-        // Full paths always resolve.
-        assert_content(&resolver, "blog/overview", "blog/overview.md");
-        assert_content(&resolver, "docs/overview", "docs/overview.md");
-        assert_content(&resolver, "about", "about.md");
-        assert_content(&resolver, "blog/_index", "blog/_index.md");
-        assert_content(&resolver, "guides/quickstart", "guides/quickstart.md");
-
-        // Unique stems and aliases resolve to the same source path.
-        assert_content(&resolver, "quickstart", "guides/quickstart.md");
-        assert_content(&resolver, "start", "guides/quickstart.md");
-
-        // The exact root path takes precedence over the colliding blog/_index.md stem.
-        assert_content(&resolver, "_index", "_index.md");
-
-        // A stem identical to its full path is not indexed separately.
-        assert!(!resolver.names.contains_key("about"));
-
-        // Colliding bare stems suggest valid qualified keys for an actionable error.
-        assert_eq!(
-            resolver.resolve("overview"),
-            Err(WikilinkError::Ambiguous {
-                candidates: vec!["blog/overview".to_string(), "docs/overview".to_string()],
-            })
-        );
-
-        // Accepting Markdown extensions would be an unrelated syntax expansion.
-        assert_eq!(resolver.resolve("about.md"), Err(WikilinkError::Missing));
-
-        // Asset paths and unique filenames use the same resolver.
-        assert_asset(&resolver, "guides/source.pdf", "guides/source.pdf");
-        assert_asset(&resolver, "source.pdf", "guides/source.pdf");
-
-        // Colliding short names require a qualified path regardless of target kind.
-        assert_eq!(
-            resolver.resolve("manual.pdf"),
-            Err(WikilinkError::Ambiguous {
-                candidates: vec!["archive/manual.pdf".to_string(), "guides/manual.pdf".to_string()],
-            })
-        );
-        assert_asset(&resolver, "guides/manual.pdf", "guides/manual.pdf");
-        assert_content(&resolver, "archive/manual.pdf", "archive/manual.pdf.md");
-        assert_eq!(resolver.resolve("manual"), Err(WikilinkError::Missing));
+        let tests = [
+            ("about", content("about.md")),
+            ("_index", content("_index.md")),
+            ("blog/_index", content("blog/_index.md")),
+            ("blog/overview", content("blog/overview.md")),
+            ("blog/my-post/index", content("blog/my-post/index.md")),
+            ("archive/manual.pdf", content("archive/manual.pdf.md")),
+            ("quickstart", content("guides/quickstart.md")),
+            ("start", content("guides/quickstart.md")),
+            ("blog", content("blog/_index.md")),
+            ("blog/my-post", content("blog/my-post/index.md")),
+            ("my-post", content("blog/my-post/index.md")),
+            ("guides/source.pdf", asset("guides/source.pdf")),
+            ("source.pdf", asset("guides/source.pdf")),
+            ("guides/manual.pdf", asset("guides/manual.pdf")),
+            ("about.md", Err(WikilinkError::Missing)),
+            ("index", Err(WikilinkError::Missing)),
+            ("manual", Err(WikilinkError::Missing)),
+            ("overview", ambiguous(&["blog/overview", "docs/overview"])),
+            ("manual.pdf", ambiguous(&["archive/manual.pdf", "guides/manual.pdf"])),
+            ("notes/clash", ambiguous(&["notes/clash", "notes/clash/index"])),
+            ("clash", ambiguous(&["notes/clash", "notes/clash/index"])),
+        ];
+        for (input, expected) in tests {
+            assert_eq!(resolver.resolve(input).cloned(), expected, "{input}");
+        }
     }
 }
