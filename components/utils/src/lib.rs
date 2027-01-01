@@ -21,7 +21,6 @@ static HTTP_CLIENT: LazyLock<std::result::Result<Client, String>> = LazyLock::ne
         .map_err(|e| format!("{:#}", anyhow!(e)))
 });
 
-
 pub fn http_client() -> Result<&'static Client> {
     HTTP_CLIENT.as_ref().map_err(|e| anyhow!("Failed to initialize HTTP client: {e}"))
 }
