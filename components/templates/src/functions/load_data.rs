@@ -5,15 +5,14 @@ use std::path::{Path, PathBuf};
 use std::str::FromStr;
 use std::sync::{Arc, Mutex};
 
+use crate::helpers::search_for_file;
 use csv::Reader;
-use reqwest::header::{CONTENT_TYPE, HeaderMap, HeaderName, HeaderValue};
-use reqwest::{blocking::Client, header};
+use reqwest::header::{self, CONTENT_TYPE, HeaderMap, HeaderName, HeaderValue};
 use tera::{Error, Function, Kwargs, Map, State, TeraResult, Value};
 use url::Url;
 use utils::de::fix_toml_dates;
 use utils::fs::{get_file_time, read_file};
-
-use crate::helpers::search_for_file;
+use utils::http_client;
 
 const GET_DATA_ARGUMENT_ERROR_MESSAGE: &str =
     "`load_data`: requires EITHER a `path`, `url`, or `literal` argument";
@@ -216,42 +215,17 @@ fn add_headers_from_args(header_args: Option<Vec<String>>) -> TeraResult<HeaderM
 
 /// A Tera function to load data from a file or from a URL
 /// Currently the supported formats are json, toml, csv, yaml, bibtex and plain text
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct LoadData {
     base_path: PathBuf,
     theme: Option<String>,
-    client: Arc<Mutex<Client>>,
     result_cache: Arc<Mutex<HashMap<u64, Value>>>,
     output_path: PathBuf,
 }
 impl LoadData {
     pub fn new(base_path: PathBuf, theme: Option<String>, output_path: PathBuf) -> Self {
-        let client = Arc::new(Mutex::new(
-            Client::builder()
-                .user_agent(concat!(env!("CARGO_PKG_NAME"), "/", env!("CARGO_PKG_VERSION")))
-                .build()
-                .expect("reqwest client build"),
-        ));
         let result_cache = Arc::new(Mutex::new(HashMap::new()));
-        Self { base_path, client, result_cache, theme, output_path }
-    }
-}
-
-impl Default for LoadData {
-    fn default() -> Self {
-        let client = Arc::new(Mutex::new(
-            Client::builder()
-                .user_agent(concat!(env!("CARGO_PKG_NAME"), "/", env!("CARGO_PKG_VERSION")))
-                .build()
-                .expect("reqwest client build"),
-        ));
-        Self {
-            base_path: PathBuf::new(),
-            theme: None,
-            client,
-            result_cache: Arc::new(Mutex::new(HashMap::new())),
-            output_path: PathBuf::new(),
-        }
+        Self { base_path, result_cache, theme, output_path }
     }
 }
 
@@ -324,14 +298,16 @@ impl Function<TeraResult<Value>> for LoadData {
                 Error::message(format!("`load_data`: error reading file {:?}: {}", path, e))
             }),
             DataSource::Url(url) => {
-                let response_client = self.client.lock().expect("response client lock");
+                // Errors even if required=false: it is an issue with the system, not the data
+                let client =
+                    http_client().map_err(|e| Error::message(format!("`load_data`: {e}")))?;
                 let req = match method {
-                    Method::Get => response_client
+                    Method::Get => client
                         .get(url.as_str())
                         .headers(add_headers_from_args(headers)?)
                         .header(header::ACCEPT, file_format.as_accept_header()),
                     Method::Post => {
-                        let mut resp = response_client
+                        let mut resp = client
                             .post(url.as_str())
                             .headers(add_headers_from_args(headers)?)
                             .header(header::ACCEPT, file_format.as_accept_header());
@@ -951,7 +927,7 @@ mod tests {
     #[test]
     fn set_default_user_agent() {
         let mut server = mockito::Server::new();
-        let user_agent = concat!(env!("CARGO_PKG_NAME"), "/", env!("CARGO_PKG_VERSION"));
+        let user_agent = concat!("zola/", env!("CARGO_PKG_VERSION"));
         let _m = server
             .mock("GET", "/chu8aizahBiy")
             .match_header("User-Agent", user_agent)

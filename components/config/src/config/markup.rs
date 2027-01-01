@@ -1,9 +1,10 @@
-use giallo::{DataAttrPosition, HighlightOptions, Registry, ThemeVariant};
-use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::sync::Arc;
 
-use errors::{Result, bail};
+use giallo::{DataAttrPosition, HighlightOptions, Registry, ThemeVariant};
+use serde::{Deserialize, Serialize};
+
+use errors::{Context, Result, bail};
 use utils::types::InsertAnchor;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -44,15 +45,21 @@ pub struct Highlighting {
 }
 
 impl Highlighting {
-    pub fn init(&mut self, config_dir: &Path) -> Result<()> {
+    pub fn init(&mut self, root_dir: &Path) -> Result<()> {
         let mut registry = Registry::builtin()?;
 
         for grammar in &self.extra_grammars {
-            registry.add_grammar_from_path(config_dir.join(grammar))?;
+            let path = root_dir.join(grammar);
+            registry.add_grammar_from_path(&path).with_context(|| {
+                format!("Failed to load `extra_grammars` entry `{grammar}` at `{path:?}`.")
+            })?;
         }
 
         for theme in &self.extra_themes {
-            registry.add_theme_from_path(config_dir.join(theme))?;
+            let path = root_dir.join(theme);
+            registry.add_theme_from_path(&path).with_context(|| {
+                format!("Failed to load `extra_themes` entry `{theme}` at `{path:?}`.")
+            })?;
         }
 
         registry.link_grammars();
@@ -166,6 +173,8 @@ pub struct Markdown {
     pub insert_anchor_links: InsertAnchor,
     /// Whether to enable GitHub-style alerts
     pub github_alerts: bool,
+    /// Whether to enable Wikilinks style links, eg [[title]] like Obsidian
+    pub wikilinks: bool,
 }
 
 impl Markdown {
@@ -237,6 +246,7 @@ impl Default for Markdown {
             lazy_async_image: false,
             insert_anchor_links: InsertAnchor::None,
             github_alerts: false,
+            wikilinks: false,
         }
     }
 }

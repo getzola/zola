@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.24.x (unreleased)
+
+### Breaking
+
+- Fix `section.assets` not having paths of the same shape as `page.assets`. Also remove the language prefix for translated sections
+- `subsections` does not contain sections with `render = false` anymore
+- Error on unknown fields in pages front-matter
+- `insert_anchor_links` now apply to all nested subsections, not only the direct parent one
+
+### Other
+
+- Make `cachebust` arg of `get_url` work with colocated asset `@/` path
+- Change Sass library to support more recent Sass things
+- Apply `ignored_content` only to content changes in `zola serve`
+- Fix line breaks in image alt text being dropped and replace them with spaces instead
+- Pages can now use `redirect_to`, they are considered as hidden if set
+- Extra themes/grammars are now resolved from the root dir of the site, not the config dir
+- Remove `zola serve --fast`: it was not working properly, it might be added back later
+
+
 ## 0.23.6 (2026-09-12)
 
 - Update tera version to support component implicit params

@@ -50,6 +50,11 @@ pub struct Config {
     /// Description of the site
     pub description: Option<String>,
 
+    /// Whether to serialize page/section variables in the templates like it existed
+    /// in Zola < 0.24
+    /// false by default, use `current` instead
+    pub legacy_page_template: bool,
+
     /// The language used in the site. Defaults to "en"
     pub default_language: String,
     /// The list of supported languages outside of the default one
@@ -188,18 +193,15 @@ impl Config {
     }
 
     /// Parses a config file from the given path
-    pub fn from_file<P: AsRef<Path>>(path: P) -> Result<Config> {
-        let path = path.as_ref();
-        let content = read_file(path)?;
+    pub fn from_file<P: AsRef<Path>>(root: P, config_path: P) -> Result<Config> {
+        let config_path = config_path.as_ref();
+        let content = read_file(config_path)?;
 
         let mut config = Config::parse(&content)?;
-        let config_dir = path
-            .parent()
-            .ok_or_else(|| anyhow!("Failed to find directory containing the config file."))?;
 
         // this is the step at which missing extra syntax and highlighting themes are raised as errors
         if let Some(highlight) = config.markdown.highlighting.as_mut() {
-            highlight.init(config_dir)?;
+            highlight.init(root.as_ref())?;
         }
 
         config.markdown.validate_external_links_class()?;
@@ -458,6 +460,7 @@ impl Default for Config {
             title: None,
             description: None,
             theme: None,
+            legacy_page_template: false,
             default_language: "en".to_string(),
             languages: BTreeMap::new(),
             generate_feeds: false,

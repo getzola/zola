@@ -9,15 +9,16 @@ include = ["src/**/*"]
 serde = { workspace = true }
 fs-err = { workspace = true }
 globset = { workspace = true }
-grass = { workspace = true }
+sasso = { workspace = true }
 log = { workspace = true }
-minify-html = { workspace = true }
+simple-minify-html = { workspace = true }
 rayon = { workspace = true }
 relative-path = { workspace = true }
 tera = { workspace = true }
 url = { workspace = true }
 walkdir = { workspace = true }
 time = { workspace = true, features = ["formatting"] }
+ahash = { workspace = true }
 
 errors = { workspace = true }
 config = { workspace = true }
@@ -30,7 +31,6 @@ content = { workspace = true }
 render = { workspace = true }
 markdown = { workspace = true }
 memchr = { workspace = true }
-ahash = { workspace = true }
 regex = { workspace = true }
 
 [dev-dependencies]

@@ -6,6 +6,7 @@ edition.workspace = true
 include = ["src/**/*"]
 
 [dependencies]
+ahash = { workspace = true }
 serde = { workspace = true }
 filetime = { workspace = true }
 fs-err = { workspace = true }
@@ -15,6 +16,7 @@ regex = { workspace = true }
 slug = { workspace = true }
 tera = { workspace = true }
 walkdir = { workspace = true }
+reqwest = { workspace = true }
 
 errors = { workspace = true }
 

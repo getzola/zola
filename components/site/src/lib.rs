@@ -6,22 +6,25 @@ mod queue;
 pub mod sass;
 pub mod sitemap;
 pub mod tpls;
+mod wikilinks;
 
-use std::collections::{HashMap, HashSet};
 use std::net::IpAddr;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::Instant;
 
+use ahash::{AHashMap, AHashSet};
 use rayon::prelude::*;
 use tera::Tera;
 use walkdir::{DirEntry, WalkDir};
 
 use crate::queue::Queue;
-use config::{Config, IndexFormat, get_config};
-use content::{Library, Page, Section, Taxonomy};
-use errors::{Result, anyhow, bail};
+use crate::wikilinks::build_wikilinks;
+use config::{Config, IndexFormat};
+use content::{Kind, Library, Page, Taxonomy};
+use errors::{Context, Result, anyhow, bail};
+use markdown::WikilinkResolver;
 use relative_path::RelativePathBuf;
 use render::{RenderCache, Renderer};
 use templates::load_tera;
@@ -31,8 +34,8 @@ use utils::fs::{
 use utils::net::get_available_port;
 use utils::types::InsertAnchor;
 
-pub static SITE_CONTENT: LazyLock<Arc<RwLock<HashMap<RelativePathBuf, String>>>> =
-    LazyLock::new(|| Arc::new(RwLock::new(HashMap::new())));
+pub static SITE_CONTENT: LazyLock<Arc<RwLock<AHashMap<RelativePathBuf, String>>>> =
+    LazyLock::new(|| Arc::new(RwLock::new(AHashMap::new())));
 
 /// Where are we building the site
 #[derive(Debug, Clone, Copy, Eq, PartialEq)]
@@ -63,7 +66,9 @@ pub struct Site {
     pub taxonomies: Vec<Taxonomy>,
     /// A map of all .md files (section and pages) and their permalink
     /// We need that if there are relative links in the content that need to be resolved
-    pub permalinks: HashMap<String, String>,
+    pub permalinks: AHashMap<String, String>,
+    /// Resolves content wikilinks by source path, alias, or unambiguous stem.
+    pub wikilinks: WikilinkResolver,
     /// Contains all pages and sections of the site
     pub library: Arc<Library>,
     /// Pre-serialized render cache
@@ -81,7 +86,7 @@ impl Site {
     pub fn new<P: AsRef<Path>, P2: AsRef<Path>>(path: P, config_file: P2) -> Result<Site> {
         let path = path.as_ref();
         let config_file = config_file.as_ref();
-        let mut config = get_config(&path.join(config_file))?;
+        let mut config = Config::from_file(path, &path.join(config_file))?;
 
         if let Some(theme) = config.theme.clone() {
             // Grab data from the extra section of the theme
@@ -109,7 +114,8 @@ impl Site {
             static_path,
             templates_path,
             taxonomies: Vec::new(),
-            permalinks: HashMap::new(),
+            permalinks: AHashMap::new(),
+            wikilinks: WikilinkResolver::default(),
             include_drafts: false,
             // We will allocate it properly later on
             library: Arc::new(Library::default()),
@@ -161,14 +167,6 @@ impl Site {
         self.live_reload = Some(live_reload_port);
     }
 
-    /// Reloads the templates and rebuild the site without re-markdown the Markdown.
-    pub fn reload_templates(&mut self) -> Result<()> {
-        self.tera = load_tera(&self.base_path, &self.config)?;
-        tpls::register_early_global_fns(self);
-        // TODO: be smarter than that, no need to recompile sass for example
-        self.build()
-    }
-
     pub fn set_base_url(&mut self, base_url: String) {
         self.config.base_url = base_url;
         let mut imageproc = self.imageproc.lock().expect("Couldn't lock imageproc (set_base_url)");
@@ -193,7 +191,7 @@ impl Site {
         // so it's kinda necessary
         let mut dir_walker =
             WalkDir::new(self.base_path.join("content")).follow_links(true).into_iter();
-        let mut allowed_index_filenames: HashSet<_> = self
+        let mut allowed_index_filenames: AHashSet<_> = self
             .config
             .other_languages()
             .keys()
@@ -205,7 +203,7 @@ impl Site {
         // at the end to detect pages that are actually errors:
         // when there is both a _index.md and index.md in the same folder
         let mut page_paths = Vec::new();
-        let mut sections = HashSet::new();
+        let mut sections = AHashSet::new();
 
         loop {
             let entry: DirEntry = match dir_walker.next() {
@@ -262,8 +260,10 @@ impl Site {
                     .collect::<Vec<DirEntry>>();
 
                 for index_file in index_files {
-                    let section =
-                        Section::from_file(index_file.path(), &self.config, &self.base_path)?;
+                    let section = Page::from_file(index_file.path(), &self.config, &self.base_path)
+                        .with_context(|| {
+                            format!("Failed to parse section `{}`", index_file.path().display())
+                        })?;
                     sections.insert(section.components.join("/"));
 
                     // if the section is drafted we can skip the entire dir
@@ -272,7 +272,7 @@ impl Site {
                         continue;
                     }
 
-                    self.add_section(section, false)?;
+                    self.add_page(section)?;
                 }
             } else {
                 page_paths.push(path.to_path_buf());
@@ -289,12 +289,16 @@ impl Site {
             // sort by path for deterministic output
             errors.sort_by(|(a, _), (b, _)| a.cmp(b));
 
-            let msg = errors
-                .iter()
-                .map(|(p, e)| format!("  - {}: {e}", p.display()))
-                .collect::<Vec<_>>()
-                .join("\n");
-            return Err(anyhow!("Failed to parse {} page(s):\n{msg}", errors.len()));
+            let mut msg = String::new();
+            for (p, e) in &errors {
+                msg.push_str(&format!("  - {}\n", p.display()));
+                for cause in e.chain() {
+                    for line in cause.to_string().lines() {
+                        msg.push_str(&format!("    {line}\n"));
+                    }
+                }
+            }
+            return Err(anyhow!("Failed to parse {} page(s):\n{}", errors.len(), msg.trim_end()));
         }
 
         let pages: Vec<Page> = pages.into_iter().map(|(_, r)| r.unwrap()).collect();
@@ -323,7 +327,7 @@ impl Site {
                 }
             }
 
-            self.add_page(page, false)?;
+            self.add_page(page)?;
         }
 
         let collisions = self.library.find_path_collisions(&self.config);
@@ -343,6 +347,7 @@ impl Site {
         // taxonomy Tera fns are loaded in `register_early_global_fns`
         // so we do need to populate it first.
         self.populate_taxonomies()?;
+        self.build_wikilinks();
         tpls::register_early_global_fns(self);
         self.render_markdown()?;
         Arc::make_mut(&mut self.library).fill_backlinks();
@@ -399,18 +404,18 @@ impl Site {
     pub fn create_default_index_sections(&mut self) -> Result<()> {
         let mut missing_sections = Vec::new();
         for (index_path, lang) in self.index_section_paths() {
-            if let Some(index_section) = self.library.sections.get(&index_path)
+            if let Some(index_section) = self.library.pages.get(&index_path)
                 && self.config.build_search_index
-                && !index_section.meta.in_search_index
+                && index_section.meta.in_search_index == Some(false)
             {
                 bail!(
                     "You have enabled search in the config but disabled it in the index section: \
-                    either turn off the search in the config or remove `in_search_index = true` from the \
+                    either turn off the search in the config or remove `in_search_index = false` from the \
                     section front-matter."
                 )
             }
             // Not in else because of borrow checker
-            if !self.library.sections.contains_key(&index_path) {
+            if !self.library.pages.contains_key(&index_path) {
                 missing_sections.push((index_path, lang.map(|l| l.to_string())));
             }
         }
@@ -421,8 +426,9 @@ impl Site {
 
         let library = Arc::make_mut(&mut self.library);
         for (index_path, lang) in missing_sections {
-            if !library.sections.contains_key(&index_path) {
-                let mut index_section = Section::default();
+            if !library.pages.contains_key(&index_path) {
+                let mut index_section = Page::default();
+                index_section.file.kind = Kind::Section;
                 index_section.file.parent = self.content_path.clone();
                 index_section.file.filename =
                     index_path.file_name().unwrap().to_string_lossy().to_string();
@@ -446,7 +452,7 @@ impl Site {
                     &self.config.default_language,
                     &self.config.other_languages_codes(),
                 )?;
-                library.insert_section(index_section);
+                library.insert(index_section);
             }
         }
 
@@ -459,17 +465,15 @@ impl Site {
         // Another silly thing needed to not borrow &self in parallel and
         // make the borrow checker happy
         let permalinks = &self.permalinks;
+        let wikilinks = &self.wikilinks;
         let tera = &self.tera;
         let config = &self.config;
         let colocated_assets = self.library.colocated_assets.clone();
 
         // This is needed in the first place because of silly borrow checker
-        let mut pages_insert_anchors = HashMap::new();
+        let mut pages_insert_anchors = AHashMap::new();
         for (_, p) in &self.library.pages {
-            pages_insert_anchors.insert(
-                p.file.path.clone(),
-                self.find_parent_section_insert_anchor(&p.file.parent.clone(), &p.lang),
-            );
+            pages_insert_anchors.insert(p.file.path.clone(), self.resolve_insert_anchor(p));
         }
 
         // For rendering content, we do not need the real library since it's not going to be filled
@@ -489,26 +493,10 @@ impl Site {
                     renderer.clone(),
                     permalinks,
                     &colocated_assets,
+                    wikilinks,
                     tera,
                     config,
                     insert_anchor,
-                )
-            })
-            .collect::<Result<()>>()?;
-
-        library
-            .sections
-            .values_mut()
-            .collect::<Vec<_>>()
-            .par_iter_mut()
-            .map(|section| {
-                md_render::render_section(
-                    section,
-                    renderer.clone(),
-                    permalinks,
-                    &colocated_assets,
-                    tera,
-                    config,
                 )
             })
             .collect::<Result<()>>()?;
@@ -517,8 +505,7 @@ impl Site {
     }
 
     /// Add a page to the site
-    /// The `render` parameter is used in the serve command with --fast, when rebuilding a page.
-    pub fn add_page(&mut self, mut page: Page, render_md: bool) -> Result<()> {
+    pub fn add_page(&mut self, page: Page) -> Result<()> {
         for taxa_name in page.meta.taxonomies.keys() {
             if !self.config.has_taxonomy(taxa_name, &page.lang) {
                 bail!(
@@ -533,88 +520,43 @@ impl Site {
             self.permalinks.insert(page.file.relative.clone(), page.permalink.clone());
         }
 
-        if render_md {
-            let insert_anchor =
-                self.find_parent_section_insert_anchor(&page.file.parent, &page.lang);
-            md_render::render_page(
-                &mut page,
-                self.renderer(),
-                &self.permalinks,
-                &self.library.colocated_assets,
-                &self.tera,
-                &self.config,
-                insert_anchor,
-            )?;
-        }
-
         let library = Arc::make_mut(&mut self.library);
         library.pages.remove(&page.file.path);
-        library.insert_page(page);
+        library.insert(page);
 
         Ok(())
     }
 
-    /// Adds a page to the site and render it
-    /// Only used in `zola serve --fast`
-    pub fn add_and_render_page(&mut self, path: &Path) -> Result<()> {
-        let page = Page::from_file(path, &self.config, &self.base_path)?;
-        self.add_page(page, true)?;
-        let page = self.library.pages.get(path).unwrap();
-        Queue::single_page(self, page).process()
-    }
-
-    /// Add a section to the site
-    /// The `render` parameter is used in the serve command with --fast, when rebuilding a page.
-    pub fn add_section(&mut self, mut section: Section, render_md: bool) -> Result<()> {
-        if section.meta.render {
-            self.permalinks.insert(section.file.relative.clone(), section.permalink.clone());
+    /// Finds the insert_anchor for the given page
+    /// Defaults to the global setting if not set anywhere in the tree
+    pub fn resolve_insert_anchor(&self, page: &Page) -> InsertAnchor {
+        if let Some(x) = page.meta.insert_anchor_links {
+            return x;
         }
-        if render_md {
-            md_render::render_section(
-                &mut section,
-                self.renderer(),
-                &self.permalinks,
-                &self.library.colocated_assets,
-                &self.tera,
-                &self.config,
-            )?;
-        }
-        let library = Arc::make_mut(&mut self.library);
-        library.sections.remove(&section.file.path);
-        library.insert_section(section);
-
-        Ok(())
-    }
-
-    /// Adds a section to the site and render it
-    /// Only used in `zola serve --fast`
-    pub fn add_and_render_section(&mut self, path: &Path) -> Result<()> {
-        let section = Section::from_file(path, &self.config, &self.base_path)?;
-        let old_meta = self.library.sections.get(path).map(|s| s.meta.clone());
-        self.add_section(section, true)?;
-        self.populate_sections();
-        let section = self.library.sections.get(path).unwrap();
-        let render_pages = old_meta.map(|m| section.needs_pages_render(&m)).unwrap_or(true);
-        Queue::single_section(self, section, render_pages).process()
-    }
-
-    /// Finds the insert_anchor for the parent section of the directory at `path`.
-    /// Defaults to the global setting if no parent section found
-    pub fn find_parent_section_insert_anchor(
-        &self,
-        parent_path: &Path,
-        lang: &str,
-    ) -> InsertAnchor {
-        let parent = if lang != self.config.default_language {
-            parent_path.join(format!("_index.{}.md", lang))
+        let start = if page.is_section() {
+            page.file.parent.parent()
         } else {
-            parent_path.join("_index.md")
+            Some(page.file.parent.as_path())
         };
-        self.library
-            .sections
-            .get(&parent)
-            .and_then(|s| s.meta.insert_anchor_links)
-            .unwrap_or(self.config.markdown.insert_anchor_links)
+        let filename = if page.lang != self.config.default_language {
+            format!("_index.{}.md", page.lang)
+        } else {
+            "_index.md".to_owned()
+        };
+
+        let mut dir = start;
+        while let Some(d) = dir {
+            if !d.starts_with(&self.content_path) {
+                break;
+            }
+            if let Some(x) =
+                self.library.pages.get(&d.join(&filename)).and_then(|s| s.meta.insert_anchor_links)
+            {
+                return x;
+            }
+            dir = d.parent();
+        }
+        self.config.markdown.insert_anchor_links
     }
 
     /// Find out the direct subsections of each subsection if there are some
@@ -622,6 +564,14 @@ impl Site {
     pub fn populate_sections(&mut self) {
         let library = Arc::make_mut(&mut self.library);
         library.populate_sections(&self.config, &self.content_path);
+    }
+
+    fn build_wikilinks(&mut self) {
+        if self.config.markdown.wikilinks {
+            self.wikilinks = build_wikilinks(&self.library);
+        } else {
+            self.wikilinks = WikilinkResolver::default();
+        }
     }
 
     /// Find all the tags and categories if it's asked in the config
@@ -635,11 +585,6 @@ impl Site {
         let mut cache = RenderCache::new(&self.config);
         cache.build(&self.library, &self.taxonomies, &self.tera);
         self.cache = Arc::new(cache);
-    }
-
-    /// Create a Renderer for this site
-    fn renderer(&self) -> Renderer<'_> {
-        Renderer::new(&self.tera, &self.config, &self.library, &self.cache)
     }
 
     /// Inject live reload script tag if in live reload mode
