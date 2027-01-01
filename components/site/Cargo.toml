@@ -11,7 +11,7 @@ fs-err = { workspace = true }
 globset = { workspace = true }
 sasso = { workspace = true }
 log = { workspace = true }
-minify-html = { workspace = true }
+simple-minify-html = { workspace = true }
 rayon = { workspace = true }
 relative-path = { workspace = true }
 tera = { workspace = true }

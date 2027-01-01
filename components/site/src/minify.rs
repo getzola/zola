@@ -1,13 +1,11 @@
 use errors::{Result, bail};
-use minify_html::{Cfg, minify};
+use simple_minify_html::{Config, minify_str};
 
 pub fn html(html: String) -> Result<String> {
-    let mut cfg = Cfg::new();
+    let mut cfg = Config::new();
     cfg.keep_html_and_head_opening_tags = true;
-    cfg.minify_css = true;
-    cfg.minify_js = false;
 
-    let minified = minify(html.as_bytes(), &cfg);
+    let minified = minify_str(&html, Some(cfg));
     match std::str::from_utf8(&minified) {
         Ok(result) => Ok(result.to_string()),
         Err(err) => bail!("Failed to convert bytes to string : {}", err),
